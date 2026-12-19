@@ -61,4 +61,4 @@ network requests. Open it in any browser.
 
 ## License
 
-Code: MIT.
+Code: MIT
