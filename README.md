@@ -37,7 +37,7 @@ editable.
 | r | Rate | Tokens one agent produces per hour. |
 | N | Agents | The number of agents a budget keeps running for the whole deadline: N = B / (rT). |
 | E | Effort | What a swarm achieves, expressed as the tokens a single agent would need to do the same work. |
-| E\* | Required effort | The effort a task needs. A free parameter: it has not been measured for real tasks. |
+| E\* | Required effort | The effort a task needs. A free parameter: it has not been measured for real tasks. By default it is the effort of OpenAI's Navier–Stokes swarm at the chosen λ, so that run sits on the threshold. |
 | B\*(T) | Affordability threshold | The cheapest budget that reaches the task by deadline T. On the chart, everything above this curve is within reach. Shown per actor as "Min. cost". |
 | C | Capacity | Tokens per hour a hardware fleet produces. |
 | T\* | Time to reach | How long a fleet must run to reach the task. |
@@ -45,7 +45,7 @@ editable.
 | w | Power per chip | Watts one chip draws, including the rest of its server. |
 | | Swarm | Many AI agents working on one task in parallel. |
 | | Dwell time | How long an intrusion runs before it is detected. Used here as a stand-in for an attacker's deadline. |
-| | Estimate | A point built from a published dollar figure and time window, assuming the whole sum is spent on tokens. |
+| | Estimate | A point built from a published dollar figure and time window, assuming the whole sum is spent on tokens. That is an upper bound, except for the Hobbyist: a subscription usually allows more usage than the same money buys through the API. |
 | | Real swarm run | A point with published token counts and duration. |
 
 ## Limits
