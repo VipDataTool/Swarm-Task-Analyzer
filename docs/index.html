@@ -148,10 +148,10 @@
       <div class="hint">Nvidia-reported MLPerf Inference results, server mode, per chip: Llama 2 70B from v5.0, DeepSeek-R1 from v5.1 (the H200 DeepSeek figure is not verified by MLCommons). These are open-weight models; a bigger or reasoning model runs slower on the same chip.</div>
       <label for="chipPrice">Price per installed chip ($)</label>
       <input id="chipPrice" type="text" value="40000">
-      <div class="hint">About $320k for an 8-chip H200 server, from vendor listings (rough). Change it for other chips.</div>
+      <div class="hint">Sources give $30,000 to $40,000 per H200 and about $300,000 for an 8-chip system; this is the top of that range. Change it for other chips.</div>
       <label for="rent">Rental price per chip-hour ($)</label>
       <input id="rent" type="text" value="4.5">
-      <div class="hint">About $4.50 was the median on-demand H200 rate in November 2026, per an independent price index.</div>
+      <div class="hint">Large providers listed $4.31 to $4.59 per chip-hour for on-demand H200s in late 2026 (Jarvislabs price guide).</div>
       <label for="chipW">Power per chip (watts)</label>
       <input id="chipW" type="text" value="1275">
       <div class="hint">Nvidia lists an 8-chip DGX H200 system at about 10.2 kW maximum, which is 1,275 W per chip. Cooling overhead is extra.</div>
@@ -276,11 +276,11 @@ const fleets = [
   { name: "One 8-chip server", chips: 8 },
   { name: "1,000 chips", chips: 1000 },
   { name: "Anthropic (Rainier)", short: "Anthropic", chips: 500000, real: true, dy: 18, dx: 30,
-    note: "500,000 Trainium2 chips in AWS's Project Rainier as of October 2025. Excludes Anthropic's Google TPUs and Nvidia GPUs.", source: "AWS announcement" },
+    note: "Nearly 500,000 Trainium2 chips in AWS's Project Rainier (AWS says 'nearly half a million'). Excludes Anthropic's Google TPUs and Nvidia GPUs.", source: "AWS announcement" },
   { name: "xAI (Colossus)", short: "xAI", chips: 780000, real: true, dy: 0, dx: 16,
     note: "About 780,000 GPUs: 230,000 in Colossus 1 and 550,000 in Colossus 2, per Elon Musk's public statements. Not audited.", source: "Musk statements, reported by Tom's Hardware and TweakTown" },
   { name: "OpenAI (Abilene)", short: "OpenAI", chips: 1019000, real: true, dy: -18, dx: 0,
-    note: "About 1,019,000 H100-equivalents at the Abilene site alone, per a July 2026 estimate. One site, not OpenAI's whole fleet.", source: "Epoch AI data center directory" },
+    note: "About 1,019,000 H100-equivalents at the Abilene site alone, per an estimate updated 1 November 2026. One site, not OpenAI's whole fleet.", source: "Epoch AI data center directory" },
 ];
 const LAB_NOTE = " Each chip is treated as the chip selected in the drawer, a rough stand-in, and a lab's fleet also trains models and serves customers.";
 const FLEET = "#FE6100";
