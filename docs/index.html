@@ -152,6 +152,19 @@
       <label for="rent">Rental price per chip-hour ($)</label>
       <input id="rent" type="text" value="4.5">
       <div class="hint">About $4.50 was the median on-demand H200 rate in November 2026, per an independent price index.</div>
+      <label for="chipW">Power per chip (watts)</label>
+      <input id="chipW" type="text" value="1275">
+      <div class="hint">Nvidia lists an 8-chip DGX H200 system at about 10.2 kW maximum, which is 1,275 W per chip. Cooling overhead is extra.</div>
+      <label for="powerCap">Power available (MW)</label>
+      <select id="powerPreset">
+        <option value="">No cap</option>
+        <option value="1">1 MW</option>
+        <option value="100">100 MW</option>
+        <option value="1000">1,000 MW (a gigawatt-class site)</option>
+        <option value="custom">Custom</option>
+      </select>
+      <input id="powerCap" type="text" value="" placeholder="no cap" style="margin-top: 6px">
+      <div class="hint">Power limits how many chips can run at once, whatever the budget. Leave empty for no cap.</div>
 
       </div>
     </details>
@@ -166,6 +179,7 @@
     <code>E = (rT)<sup>1−λ</sup> · B<sup>λ</sup></code> when B ≥ rT, and <code>E = B</code> when B &lt; rT (not enough for even one agent the whole time).
     A task needing effort E* is within reach when E ≥ E*.
 A hardware fleet producing C tokens per hour has <code>B = C · T</code>, so its agent count <code>N = C / r</code> is fixed and its effort grows in step with time.
+Power caps a fleet: with P watts available and w watts per chip, at most <code>P / w</code> chips can run, which sets a floor on the time to reach any task.
     <strong>Caveat:</strong> λ is assumed constant with swarm size; Ord's data only supports this from 1 to 16 agents.
   </div>
     </details>
@@ -206,7 +220,7 @@ A hardware fleet producing C tokens per hour has <code>B = C · T</code>, so its
       <div class="body">
         <div class="note" style="margin: 0 0 8px">Orange squares are example chip counts. Yellow squares are frontier labs' announced chip counts; hover them on the chart for sources. Every chip is treated as the chip selected in the drawer. Editable.</div>
         <div style="overflow-x: auto"><table>
-          <thead><tr><th>Fleet</th><th>Chips</th><th>To buy</th><th>Tokens / hour</th><th>Agents N</th><th>Time to reach E*</th><th>Rental cost</th></tr></thead>
+          <thead><tr><th>Fleet</th><th>Chips</th><th>To buy</th><th>Power</th><th>Tokens / hour</th><th>Agents N</th><th>Time to reach E*</th><th>Rental cost</th></tr></thead>
           <tbody id="fleetRows"></tbody>
         </table></div>
         <div class="note">A fleet runs N agents around the clock. It reaches the task when r · T · N<sup>λ</sup> = E*. Rental cost of run = chips × time × rental price. <span id="fleetNote"></span></div>
@@ -273,11 +287,22 @@ const FLEET = "#FE6100";
 
 // Capacity C (tokens/hour), agents N, and the time T* at which the fleet's effort reaches E*.
 function fleetStats(f, p) {
-  const C = f.chips * p.tps * 3600;
+  // Power caps the chips that can run: at most (available watts) / (watts per chip).
+  const maxChips = Number.isFinite(p.capMW) && Number.isFinite(p.chipW) ? p.capMW * 1e6 / p.chipW : Infinity;
+  const chipsEff = Math.min(f.chips, maxChips), capped = f.chips > maxChips;
+  const powerMW = Number.isFinite(p.chipW) ? chipsEff * p.chipW / 1e6 : NaN;
+  const C = chipsEff * p.tps * 3600;
   const N = C / p.r;
   const perHour = N >= 1 ? p.r * Math.pow(N, p.lambda) : C;   // effort gained per hour
   const Tstar = p.Estar / perHour;
-  return { C, N, Tstar, Bstar: C * Tstar };
+  return { C, N, Tstar, Bstar: C * Tstar, chipsEff, capped, powerMW, energyMWh: powerMW * Tstar };
+}
+
+function fmtPower(mw) {
+  if (!Number.isFinite(mw)) return "";
+  if (mw >= 1000) return fmt(mw / 1000) + " GW";
+  if (mw >= 1) return fmt(mw) + " MW";
+  return fmt(mw * 1000) + " kW";
 }
 
 function fmtDur(h) {
@@ -291,6 +316,7 @@ function fmtDur(h) {
 const $ = (id) => document.getElementById(id);
 const priceIn = $("price"), pricePreset = $("pricePreset");
 const tpsIn = $("tps"), hwPreset = $("hwPreset"), chipPriceIn = $("chipPrice"), rentIn = $("rent");
+const chipWIn = $("chipW"), powerCapIn = $("powerCap"), powerPreset = $("powerPreset");
 const taskSel = $("task"), lambdaIn = $("lambda"), lambdaOut = $("lambdaOut"), estarIn = $("estar"), rateIn = $("rate");
 
 function parseNum(s) {
@@ -334,7 +360,8 @@ function refreshBudgets() {
 
 function params() {
   return { lambda: Number(lambdaIn.value), Estar: parseNum(estarIn.value), r: parseNum(rateIn.value), price: parseNum(priceIn.value),
-           tps: parseNum(tpsIn.value), chipPrice: parseNum(chipPriceIn.value), rent: parseNum(rentIn.value) };
+           tps: parseNum(tpsIn.value), chipPrice: parseNum(chipPriceIn.value), rent: parseNum(rentIn.value),
+           chipW: parseNum(chipWIn.value), capMW: powerCapIn.value.trim() === "" ? Infinity : parseNum(powerCapIn.value) };
 }
 
 // ---------- Table ----------
@@ -377,7 +404,7 @@ function buildFleetRows() {
     tr.innerHTML =
       `<td><span class="dot" id="fdot${i}" style="border-radius: 0"></span><input class="name" id="fname${i}" type="text"></td>` +
       `<td><input id="chips${i}" type="text"></td>` +
-      `<td id="fcost${i}"></td><td id="fC${i}"></td><td id="fN${i}"></td><td id="fT${i}"></td><td id="fR${i}"></td>`;
+      `<td id="fcost${i}"></td><td id="fP${i}"></td><td id="fC${i}"></td><td id="fN${i}"></td><td id="fT${i}"></td><td id="fR${i}"></td>`;
     tbody.appendChild(tr);
     $("fname" + i).value = f.name;
     $("chips" + i).value = f.chips;
@@ -564,7 +591,8 @@ function drawChart(p) {
       `Capacity C: ${fmt(st.C)} tokens/hour<br>` +
       `Agents N = C/r: ${st.N < 1 ? fmt(st.N) + " (<1)" : fmt(st.N)}<br>` +
       `Reaches E* after: ${fmtDur(st.Tstar)}<br>` +
-      (Number.isFinite(p.rent) ? `Rental cost of that run: ${fmtUsd(f.chips * st.Tstar * p.rent)}<br>` : "") +
+      (Number.isFinite(st.powerMW) ? `Power draw: ${fmtPower(st.powerMW)}${st.capped ? " (capped: only " + fmt(st.chipsEff) + " chips can run)" : ""}<br>Energy for that run: ${fmt(st.energyMWh)} MWh<br>` : "") +
+      (Number.isFinite(p.rent) ? `Rental cost of that run: ${fmtUsd(st.chipsEff * st.Tstar * p.rent)}<br>` : "") +
       `Tokens generated by then: ${fmt(st.Bstar)}` +
       `<div class="src">` + (f.note && !f.edited ? `${esc(f.note + LAB_NOTE)}<br>Source: ${esc(f.source)}` : "Assumes every chip serves agents around the clock at the stated tokens per second.") + `</div>`;
     grp.addEventListener("mousemove", (ev) => showTip(ev, html));
@@ -583,8 +611,18 @@ function update() {
   tpsIn.classList.toggle("bad", !Number.isFinite(p.tps));
   chipPriceIn.classList.toggle("bad", !Number.isFinite(p.chipPrice));
   rentIn.classList.toggle("bad", !Number.isFinite(p.rent));
+  chipWIn.classList.toggle("bad", !Number.isFinite(p.chipW));
+  powerCapIn.classList.toggle("bad", Number.isNaN(p.capMW));
+  if (Number.isNaN(p.capMW)) p.capMW = Infinity;
   $("fleetNote").textContent = Number.isFinite(p.rent) && Number.isFinite(p.tps)
     ? `At these settings a rented chip's tokens cost ${fmtUsd(p.rent / (p.tps * 3600) * 1e6)} per million, against $${p.price} at the API price above.` : "";
+  if (Number.isFinite(p.chipW) && Number.isFinite(p.tps)) {
+    $("fleetNote").textContent += ` Each chip yields ${fmt(p.tps / p.chipW)} tokens per joule.`;
+    if (Number.isFinite(p.capMW)) {
+      const floor = fleetStats({ chips: Infinity }, p);
+      $("fleetNote").textContent += ` With ${fmtPower(p.capMW)} available, at most ${fmt(floor.chipsEff)} chips can run, so no fleet reaches the task in under ${fmtDur(floor.Tstar)}.`;
+    }
+  }
   if (!Number.isFinite(p.Estar) || !Number.isFinite(p.r) || !Number.isFinite(p.price) || !Number.isFinite(p.tps)) return;
 
   fleets.forEach((f, i) => {
@@ -594,7 +632,8 @@ function update() {
     $("fN" + i).textContent = st.N < 1 ? fmt(st.N) + " (<1)" : fmt(st.N);
     $("fT" + i).textContent = fmtDur(st.Tstar);
     $("fdot" + i).style.background = f.real ? REAL : FLEET;
-    $("fR" + i).textContent = Number.isFinite(p.rent) ? fmtUsd(f.chips * st.Tstar * p.rent) : "";
+    $("fR" + i).textContent = Number.isFinite(p.rent) ? fmtUsd(st.chipsEff * st.Tstar * p.rent) : "";
+    $("fP" + i).textContent = fmtPower(st.powerMW) + (st.capped ? " (capped)" : "");
   });
 
   actors.forEach((a, i) => {
@@ -660,6 +699,9 @@ hwPreset.addEventListener("change", () => { if (hwPreset.value !== "custom") tps
 tpsIn.addEventListener("input", () => { hwPreset.value = "custom"; update(); });
 chipPriceIn.addEventListener("input", update);
 rentIn.addEventListener("input", update);
+chipWIn.addEventListener("input", update);
+powerPreset.addEventListener("change", () => { if (powerPreset.value !== "custom") powerCapIn.value = powerPreset.value; update(); });
+powerCapIn.addEventListener("input", () => { powerPreset.value = "custom"; update(); });
 
 // ---------- Drawer ----------
 const app = $("app"), drawerBtn = $("drawerBtn");
