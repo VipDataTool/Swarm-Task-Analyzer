@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Swarm Task Analyzer</title>
+<style>
+  :root { color-scheme: dark; --reach: #785EF0; --noreach: #DC267F; --curve: #4589FF; --shade: rgba(15, 98, 254, 0.18); --ink: #f4f4f4; --muted: #c6c6c6; --line: #393939; --bg: #161616; --panel: #262626; --grid: #393939; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.45 "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; color: var(--ink); background: var(--bg); }
+  .topbar { display: flex; gap: 16px; align-items: flex-start; padding: 14px 20px; border-bottom: 1px solid var(--line); }
+  .topbar h1 { margin: 0 0 2px; font-size: 24px; }
+  .sub { margin: 0; color: var(--muted); font-size: 14px; }
+  #drawerBtn { flex: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); background: var(--panel); border: 1px solid #525252; border-radius: 4px; padding: 7px 12px; cursor: pointer; white-space: nowrap; }
+  #drawerBtn:hover { background: #393939; }
+  .app { display: grid; grid-template-columns: 310px minmax(0, 1fr); align-items: start; }
+  .app.closed { grid-template-columns: minmax(0, 1fr); }
+  .app.closed .drawer, .app.closed .backdrop { display: none; }
+  .drawer { position: sticky; top: 0; height: 100vh; overflow-y: auto; background: var(--panel); border-right: 1px solid var(--line); }
+  .backdrop { display: none; }
+  main { min-width: 0; width: 100%; max-width: 1150px; margin: 0 auto; padding: 16px 20px 32px; }
+  details > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; padding: 11px 14px; font-size: 14px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); user-select: none; }
+  details > summary::-webkit-details-marker { display: none; }
+  details > summary::before { content: "▸"; display: inline-block; transition: transform 0.15s; }
+  details[open] > summary::before { transform: rotate(90deg); }
+  details > summary:hover { color: var(--ink); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; margin-bottom: 16px; }
+  .card > .body { padding: 0 14px 14px; }
+  .sec { border-bottom: 1px solid var(--line); }
+  .sec > .body { padding: 0 14px 16px; }
+  .sec > .body > label:first-child { margin-top: 0; }
+  .formula code { font-size: 15px; }
+  @media (max-width: 900px) {
+    .app { grid-template-columns: minmax(0, 1fr); }
+    .drawer { position: fixed; z-index: 20; top: 0; left: 0; bottom: 0; height: auto; width: min(330px, 88vw); box-shadow: 8px 0 30px rgba(0,0,0,0.6); }
+    .backdrop { display: block; position: fixed; z-index: 15; inset: 0; background: rgba(0,0,0,0.55); }
+    .topbar { padding: 12px 14px; }
+    .topbar h1 { font-size: 20px; }
+    main { padding: 12px 12px 24px; }
+  }
+  label { display: block; font-size: 14px; margin: 10px 0 4px; font-weight: 600; }
+  select, input[type=text], input[type=number] { width: 100%; font: inherit; padding: 5px 7px; border: 1px solid #525252; border-radius: 4px; background: var(--bg); color: var(--ink); }
+  input[type=range] { width: 100%; accent-color: #0F62FE; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row output { min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .hint { font-size: 13px; color: var(--muted); margin-top: 3px; }
+  .speedup { margin-top: 14px; padding: 10px; background: #001D6C; border-radius: 4px; font-size: 14px; }
+  svg { width: 100%; height: auto; display: block; background: var(--panel); }
+  svg text { font-family: inherit; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  th, td { white-space: nowrap; padding: 6px 5px; border-bottom: 1px solid var(--line); text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  th { font-weight: 600; color: var(--muted); font-size: 13px; }
+  td input[type=text] { width: 64px; text-align: right; padding: 3px 5px; }
+  td input[type=text].name { width: 165px; text-align: left; }
+  td input.bad { border-color: var(--noreach); background: #3a1d1d; }
+  .yes { color: #BE95FF; font-weight: 700; }
+  .no { color: #FF7EB6; font-weight: 700; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
+  .note { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; color: var(--muted); margin-top: 6px; }
+  #tip { position: fixed; display: none; pointer-events: none; z-index: 10; max-width: 320px; background: #161616; color: var(--ink); border: 1px solid #525252; border-radius: 6px; padding: 9px 11px; font-size: 13px; line-height: 1.4; box-shadow: 0 6px 20px rgba(0,0,0,0.5); }
+  #tip b { font-size: 14px; }
+  #tip .k { color: var(--muted); }
+  #tip .src { margin-top: 5px; color: #FFB000; }
+  .sw { display: inline-block; width: 22px; height: 10px; margin-right: 5px; vertical-align: -1px; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <button id="drawerBtn" type="button" aria-controls="drawer" aria-expanded="true"><span aria-hidden="true">☰</span> Parameters</button>
+  <div>
+    <h1>Swarm Task Analyzer</h1>
+    <p class="sub">Who can afford a task, given a token budget and a deadline? Based on the swarm-scaling exponent λ from Toby Ord's "Swarm Scaling".</p>
+  </div>
+</header>
+
+<div class="app" id="app">
+  <aside class="drawer" id="drawer" aria-label="Parameters">
+    <details class="sec" open>
+      <summary>Task</summary>
+      <div class="body">
+      <label for="task">Task preset (λ from Ord)</label>
+      <select id="task">
+        <option value="0.68">BrowseComp (λ = 0.68)</option>
+        <option value="0.57">SEC-Bench Pro (λ = 0.57)</option>
+        <option value="0.48">Terminal-Bench (λ = 0.48)</option>
+        <option value="custom">Custom λ</option>
+      </select>
+
+      <label for="lambda">λ (parallelizability)</label>
+      <div class="row"><input id="lambda" type="range" min="0" max="1" step="0.01" value="0.68"><output id="lambdaOut">0.68</output></div>
+      <div class="hint">0 = no gain from more agents; 1 = perfectly parallel.</div>
+
+      <label for="estar">Required effort E* (tokens)</label>
+      <select id="estarPreset">
+        <option value="ns:" selected>Navier–Stokes swarm at this λ</option>
+        <option value="n:3e9">Navier–Stokes swarm, if λ = 0.5 (3e9)</option>
+        <option value="n:1.6e10">Navier–Stokes swarm, if λ = 0.68 (1.6e10)</option>
+        <option value="n:3e11">Navier–Stokes swarm, every token used (3e11)</option>
+        <option value="h:168">One agent for a week (168 h × r)</option>
+        <option value="h:8760">One agent for a year (8,760 h × r)</option>
+        <option value="custom">Custom</option>
+      </select>
+      <input id="estar" type="text" value="3e9" style="margin-top: 6px">
+      <div class="hint">Single-agent-equivalent tokens the task needs. Type any value (3e9, 3000000000). Navier–Stokes presets apply the formula to OpenAI's swarm (300 billion tokens in 88 hours) under an assumed λ; λ at that scale is unmeasured. The first preset follows the λ slider, so that run sits exactly on the threshold.</div>
+
+      <label for="rate">r: tokens per agent per hour</label>
+      <select id="ratePreset">
+        <option value="3.4e5">Navier–Stokes swarm average (3.4e5)</option>
+        <option value="1.8e5">About 50 tokens/s (1.8e5)</option>
+        <option value="3.6e5">About 100 tokens/s (3.6e5)</option>
+        <option value="3.6e6">About 1,000 tokens/s, fast hardware (3.6e6)</option>
+        <option value="custom">Custom</option>
+      </select>
+      <input id="rate" type="text" value="3.4e5" style="margin-top: 6px">
+      <div class="hint">Swarm average: 300B tokens ÷ (10,000 agents × 88 h), from Ord's essay. Tokens-per-second presets are rough generation speeds.</div>
+
+      <div class="speedup" id="speedup"></div>
+      </div>
+    </details>
+    <details class="sec" open>
+      <summary>Token price</summary>
+      <div class="body">
+      <label for="price">Price: $ per million tokens</label>
+      <select id="pricePreset">
+        <option value="67">Navier–Stokes swarm ($67)</option>
+        <option value="9.3">Anthropic C compiler ($9.3)</option>
+        <option value="custom">Custom</option>
+      </select>
+      <input id="price" type="text" value="67" style="margin-top: 6px">
+      <div class="hint">Converts each actor's dollar budget to tokens. Both presets are published cost ÷ published tokens: $20M ÷ 300B, and $20k ÷ 2.14B.</div>
+
+      </div>
+    </details>
+    <details class="sec" open>
+      <summary>Hardware</summary>
+      <div class="body">
+      <label for="tps">Chip and model: tokens per second per chip</label>
+      <select id="hwPreset">
+        <option value="4134">H200, Llama 2 70B (4,134)</option>
+        <option value="12305">B200, Llama 2 70B (12,305)</option>
+        <option value="556">H200, DeepSeek-R1 (556)</option>
+        <option value="2327">GB200, DeepSeek-R1 (2,327)</option>
+        <option value="2907">GB300, DeepSeek-R1 (2,907)</option>
+        <option value="custom">Custom</option>
+      </select>
+      <input id="tps" type="text" value="4134" style="margin-top: 6px">
+      <div class="hint">Nvidia-reported MLPerf Inference results, server mode, per chip: Llama 2 70B from v5.0, DeepSeek-R1 from v5.1 (the H200 DeepSeek figure is not verified by MLCommons). These are open-weight models; a bigger or reasoning model runs slower on the same chip.</div>
+      <label for="chipPrice">Price per installed chip ($)</label>
+      <input id="chipPrice" type="text" value="40000">
+      <div class="hint">Sources give $30,000 to $40,000 per H200 and about $300,000 for an 8-chip system; this is the top of that range. Change it for other chips.</div>
+      <label for="rent">Rental price per chip-hour ($)</label>
+      <input id="rent" type="text" value="4.5">
+      <div class="hint">Large providers listed $4.31 to $4.59 per chip-hour for on-demand H200s in late 2026 (Jarvislabs price guide).</div>
+      <label for="chipW">Power per chip (watts)</label>
+      <input id="chipW" type="text" value="1275">
+      <div class="hint">Nvidia lists an 8-chip DGX H200 system at about 10.2 kW maximum, which is 1,275 W per chip. Cooling overhead is extra.</div>
+      <label for="powerCap">Power available (MW)</label>
+      <select id="powerPreset">
+        <option value="">No cap</option>
+        <option value="1">1 MW</option>
+        <option value="100">100 MW</option>
+        <option value="1000">1,000 MW (a gigawatt-class site)</option>
+        <option value="custom">Custom</option>
+      </select>
+      <input id="powerCap" type="text" value="" placeholder="no cap" style="margin-top: 6px">
+      <div class="hint">Power limits how many chips can run at once, whatever the budget. Leave empty for no cap.</div>
+
+      </div>
+    </details>
+  </aside>
+  <div class="backdrop" id="backdrop"></div>
+
+  <main>
+    <details class="card">
+      <summary>How the model works</summary>
+      <div class="body formula">
+    <code>N = B / (rT)</code> agents for the whole deadline give single-agent-equivalent effort
+    <code>E = (rT)<sup>1−λ</sup> · B<sup>λ</sup></code> when B ≥ rT, and <code>E = B</code> when B &lt; rT (not enough for even one agent the whole time).
+    A task needing effort E* is within reach when E ≥ E*.
+A hardware fleet producing C tokens per hour has <code>B = C · T</code>, so its agent count <code>N = C / r</code> is fixed and its effort grows in step with time.
+Power caps a fleet: with P watts available and w watts per chip, at most <code>P / w</code> chips can run, which sets a floor on the time to reach any task.
+    <strong>Caveat:</strong> λ is assumed constant with swarm size; Ord's data only supports this from 1 to 16 agents.
+  </div>
+    </details>
+
+    <details class="card" open>
+      <summary>Chart</summary>
+      <div class="body">
+        <svg id="chart" viewBox="0 0 820 520" role="img" aria-label="Affordability chart"></svg>
+        <div class="legend">
+          <span><span class="sw" style="background: var(--shade); border: 1px solid var(--curve)"></span>Task within reach (E ≥ E*)</span>
+          <span><span class="sw" style="border-top: 3px solid var(--curve)"></span>Affordability threshold (E = E*)</span>
+          <span><span class="sw" style="border-top: 2px dashed #8d8d8d"></span>B = rT (exactly one agent)</span>
+          <span><span class="dot" style="background: var(--reach)"></span>estimate, reaches</span>
+          <span><span class="dot" style="background: var(--noreach)"></span>estimate, does not reach</span>
+          <span><span class="dot" style="background: #FFB000; border-radius: 0; transform: rotate(45deg)"></span>real swarm run (published figures)</span>
+          <span><span class="sw" style="border-top: 2px solid #FE6100"></span>hardware fleet (B = C · T)</span>
+          <span><span class="dot" style="background: #FE6100; border-radius: 0"></span>example fleet reaches the task</span>
+          <span><span class="dot" style="background: #FFB000; border-radius: 0"></span>frontier lab's announced chips</span>
+          <span>Hover a point for details.</span>
+        </div>
+      </div>
+    </details>
+
+    <details class="card" open>
+      <summary>Actors</summary>
+      <div class="body">
+        <div class="note" style="margin: 0 0 8px">Circles are estimates built from published dollar figures and deadlines; gold diamonds are real swarm runs. Hover a point on the chart for sources. All fields are editable.</div>
+        <div style="overflow-x: auto"><table>
+          <thead><tr><th>Actor</th><th>B (tokens)</th><th>Cost</th><th>T (hours)</th><th>Agents N</th><th>Effort E</th><th>E / E*</th><th title="Cheapest budget that reaches the task by this deadline">Min. cost</th><th>Reach?</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table></div>
+        <div class="note">N = B / (rT). Min. cost is the cheapest budget that reaches the task by that deadline, at the token price on the left. When N &lt; 1 the actor cannot keep one agent busy for the whole deadline, so E = B.</div>
+      </div>
+    </details>
+
+    <details class="card" open>
+      <summary>Hardware fleets</summary>
+      <div class="body">
+        <div class="note" style="margin: 0 0 8px">Orange squares are example chip counts. Yellow squares are frontier labs' announced chip counts; hover them on the chart for sources. Every chip is treated as the chip selected in the drawer. Editable.</div>
+        <div style="overflow-x: auto"><table>
+          <thead><tr><th>Fleet</th><th>Chips</th><th>To buy</th><th>Power</th><th>Tokens / hour</th><th>Agents N</th><th>Time to reach E*</th><th>Rental cost</th></tr></thead>
+          <tbody id="fleetRows"></tbody>
+        </table></div>
+        <div class="note">A fleet runs N agents around the clock. It reaches the task when r · T · N<sup>λ</sup> = E*. Rental cost of run = chips × time × rental price. <span id="fleetNote"></span></div>
+      </div>
+    </details>
+  </main>
+</div>
+<div id="tip" role="tooltip"></div>
+
+<script>
+"use strict";
+
+// ---------- Model ----------
+// Single-agent-equivalent effort for budget B (tokens), deadline T (hours), rate r (tokens/agent/hour).
+function effort(B, T, r, lambda) {
+  const oneAgent = r * T;               // tokens one agent produces over the deadline
+  if (B < oneAgent) return B;           // can't afford even one agent full-time
+  return Math.pow(oneAgent, 1 - lambda) * Math.pow(B, lambda);
+}
+
+// Smallest budget that reaches E* for a given deadline T. Infinity if unreachable.
+function thresholdBudget(T, r, lambda, Estar) {
+  const oneAgent = r * T;
+  if (oneAgent >= Estar) return Estar;  // a single agent (or less) suffices: E = B
+  if (lambda <= 0) return Infinity;     // extra agents add nothing
+  // (rT)^(1-λ) · B^λ = E*  =>  B = E*^(1/λ) · (rT)^(-(1-λ)/λ)
+  return Math.pow(Estar, 1 / lambda) * Math.pow(oneAgent, -(1 - lambda) / lambda);
+}
+
+// Compute multiplier for a k-fold speedup (deadline divided by k): k^((1-λ)/λ).
+function speedupCost(k, lambda) {
+  return lambda <= 0 ? Infinity : Math.pow(k, (1 - lambda) / lambda);
+}
+
+// ---------- State ----------
+const UPPER = " Assumes the whole sum is spent on tokens, which is an upper bound.";
+const actors = [
+  { name: "Hobbyist", usd: 200, T: 720,
+    note: "$200 is one month of a top-tier consumer AI subscription; the deadline is that month. Priced here as $200 of API tokens, which is a lower bound: a subscription usually allows more usage than the same money buys through the API.", source: "Claude Max and ChatGPT Pro list prices" },
+  { name: "Ransomware crew", usd: 59556, T: 120, left: true,
+    note: "$59,556 was the median ransomware payment in 2025. The 5-day deadline is the median ransomware dwell time before detection (2023)." + UPPER, source: "Chainalysis 2026 Crypto Crime Report; Mandiant M-Trends 2024" },
+  { name: "All ransomware, 2025", usd: 820e6, T: 8760,
+    note: "$820M is every on-chain ransomware payment in 2025; the deadline is one year." + UPPER, source: "Chainalysis 2026 Crypto Crime Report" },
+  { name: "State actor", usd: 2.02e9, T: 2928, left: true,
+    note: "$2.02B is the largest state-linked crypto theft total reported for 2025. The 122-day deadline is the median dwell time of long-term espionage intrusions in 2025." + UPPER, source: "Chainalysis; Mandiant M-Trends 2026" },
+  { name: "OpenAI Navier–Stokes swarm", B: 3e11, T: 88, real: true, cost: "$20M", dy: -20,
+    note: "Published: 10,000 agents, 300 billion tokens, 88 hours, about $20M at API prices.", source: "Toby Ord, \u201cSwarm Scaling\u201d" },
+  { name: "Anthropic C compiler", B: 2.14e9, T: 336, real: true, cost: "$20k",
+    note: "Published: 16 agents, about two weeks, 2 billion input + 140 million output tokens, just under $20,000.", source: "Anthropic, \u201cBuilding a C compiler with parallel Claudes\u201d" },
+];
+
+const fleets = [
+  { name: "One 8-chip server", chips: 8 },
+  { name: "1,000 chips", chips: 1000, left: true },
+  { name: "Anthropic (Rainier)", short: "Anthropic", chips: 500000, real: true, dy: 18, dx: 30,
+    note: "Nearly 500,000 Trainium2 chips in AWS's Project Rainier (AWS says 'nearly half a million'). Excludes Anthropic's Google TPUs and Nvidia GPUs.", source: "AWS announcement" },
+  { name: "xAI (Colossus)", short: "xAI", chips: 780000, real: true, dy: 0, dx: 16,
+    note: "About 780,000 GPUs: 230,000 in Colossus 1 and 550,000 in Colossus 2, per Elon Musk's public statements. Not audited.", source: "Musk statements, reported by Tom's Hardware and TweakTown" },
+  { name: "OpenAI (Abilene)", short: "OpenAI", chips: 1019000, real: true, dy: -18, dx: 0,
+    note: "About 1,019,000 H100-equivalents at the Abilene site alone, per an estimate updated 1 November 2026. One site, not OpenAI's whole fleet.", source: "Epoch AI data center directory" },
+];
+const LAB_NOTE = " Each chip is treated as the chip selected in the drawer, a rough stand-in, and a lab's fleet also trains models and serves customers.";
+const FLEET = "#FE6100";
+
+// Capacity C (tokens/hour), agents N, and the time T* at which the fleet's effort reaches E*.
+function fleetStats(f, p) {
+  // Power caps the chips that can run: at most (available watts) / (watts per chip).
+  const maxChips = Number.isFinite(p.capMW) && Number.isFinite(p.chipW) ? p.capMW * 1e6 / p.chipW : Infinity;
+  const chipsEff = Math.min(f.chips, maxChips), capped = f.chips > maxChips;
+  const powerMW = Number.isFinite(p.chipW) ? chipsEff * p.chipW / 1e6 : NaN;
+  const C = chipsEff * p.tps * 3600;
+  const N = C / p.r;
+  const perHour = N >= 1 ? p.r * Math.pow(N, p.lambda) : C;   // effort gained per hour
+  const Tstar = p.Estar / perHour;
+  return { C, N, Tstar, Bstar: C * Tstar, chipsEff, capped, powerMW, energyMWh: powerMW * Tstar };
+}
+
+function fmtPower(mw) {
+  if (!Number.isFinite(mw)) return "";
+  if (mw >= 1000) return fmt(mw / 1000) + " GW";
+  if (mw >= 1) return fmt(mw) + " MW";
+  return fmt(mw * 1000) + " kW";
+}
+
+function fmtDur(h) {
+  if (!Number.isFinite(h)) return "never";
+  if (h * 3600 < 1) return "< 1 s";
+  if (h * 60 < 1) return fmt(h * 3600) + " s";
+  if (h < 1) return fmt(h * 60) + " min";
+  if (h < 48) return fmt(h) + " h";
+  if (h < 8760) return fmt(h / 24) + " days";
+  return fmt(h / 8760) + " years";
+}
+
+const $ = (id) => document.getElementById(id);
+const priceIn = $("price"), pricePreset = $("pricePreset");
+const tpsIn = $("tps"), hwPreset = $("hwPreset"), chipPriceIn = $("chipPrice"), rentIn = $("rent");
+const chipWIn = $("chipW"), powerCapIn = $("powerCap"), powerPreset = $("powerPreset");
+const taskSel = $("task"), lambdaIn = $("lambda"), lambdaOut = $("lambdaOut"), estarIn = $("estar"), rateIn = $("rate");
+
+function parseNum(s) {
+  const v = Number(String(s).trim().replace(/,/g, ""));
+  return Number.isFinite(v) && v > 0 ? v : NaN;
+}
+
+function fmt(x) {
+  if (!Number.isFinite(x)) return "∞";
+  if (x === 0) return "0";
+  const a = Math.abs(x);
+  if (a >= 1e4 || a < 0.01) {
+    let e = Math.floor(Math.log10(a));
+    let m = Math.round(x / Math.pow(10, e) * 100) / 100;
+    if (Math.abs(m) >= 10) { m /= 10; e += 1; }   // 9.996e4 rounds to 1e5, not 10e4
+    return m + "e" + e;
+  }
+  if (a < 1) return String(Number(x.toPrecision(3)));   // keep 3 significant figures for small values
+  return a >= 100 ? x.toFixed(0) : a >= 10 ? x.toFixed(1) : x.toFixed(2);
+}
+
+function fmtUsd(x) {
+  if (!Number.isFinite(x)) return "";
+  const r3 = (v) => Number(v.toPrecision(3));
+  const xr = r3(x);                       // pick the unit after rounding, so $999,999 reads $1M
+  if (xr >= 1e15) return "$" + fmt(x);
+  if (xr >= 1e12) return "$" + r3(x / 1e12) + "T";
+  if (xr >= 1e9) return "$" + r3(x / 1e9) + "B";
+  if (xr >= 1e6) return "$" + r3(x / 1e6) + "M";
+  if (xr >= 1e3) return "$" + r3(x / 1e3) + "k";
+  return "$" + xr;
+}
+
+// Actors defined by a dollar figure get their token budget from the current price.
+function refreshBudgets() {
+  const price = parseNum(priceIn.value);
+  if (!Number.isFinite(price)) return;
+  actors.forEach((a, i) => {
+    if (a.usd === undefined) return;
+    a.B = a.usd / price * 1e6;
+    const inp = $("B" + i);
+    if (inp) { inp.value = fmt(a.B); inp.classList.remove("bad"); }
+  });
+}
+
+function params() {
+  return { lambda: Number(lambdaIn.value), Estar: parseNum(estarIn.value), r: parseNum(rateIn.value), price: parseNum(priceIn.value),
+           tps: parseNum(tpsIn.value), chipPrice: parseNum(chipPriceIn.value), rent: parseNum(rentIn.value),
+           chipW: parseNum(chipWIn.value), capMW: powerCapIn.value.trim() === "" ? Infinity : parseNum(powerCapIn.value) };
+}
+
+// ---------- Table ----------
+function buildRows() {
+  const tbody = $("rows");
+  tbody.innerHTML = "";
+  actors.forEach((a, i) => {
+    const tr = document.createElement("tr");
+    tr.innerHTML =
+      `<td><span class="dot" id="dot${i}"></span><input class="name" id="name${i}" type="text"></td>` +
+      `<td><input id="B${i}" type="text"></td>` +
+      `<td><input id="T${i}" type="text"></td>` +
+      `<td id="C${i}"></td><td id="N${i}"></td><td id="E${i}"></td><td id="R${i}"></td><td id="M${i}"></td><td id="ok${i}"></td>`;
+    tbody.appendChild(tr);
+    $("name" + i).value = a.name;
+    $("B" + i).value = fmt(a.B);
+    $("T" + i).value = a.T;
+    $("name" + i).addEventListener("input", (e) => { a.name = e.target.value; update(); });
+    for (const key of ["B", "T"]) {
+      $(key + i).addEventListener("input", (e) => {
+        const v = parseNum(e.target.value);
+        e.target.classList.toggle("bad", !Number.isFinite(v));
+        if (Number.isFinite(v)) {
+          a[key] = v;
+          // An edited point is no longer the published figure: drop its dollar basis, source and "real" marker.
+          if (key === "B") { delete a.usd; delete a.cost; }
+          a.edited = true; a.real = false;
+          update();
+        }
+      });
+    }
+  });
+}
+
+function buildFleetRows() {
+  const tbody = $("fleetRows");
+  tbody.innerHTML = "";
+  fleets.forEach((f, i) => {
+    const tr = document.createElement("tr");
+    tr.innerHTML =
+      `<td><span class="dot" id="fdot${i}" style="border-radius: 0"></span><input class="name" id="fname${i}" type="text"></td>` +
+      `<td><input id="chips${i}" type="text"></td>` +
+      `<td id="fcost${i}"></td><td id="fP${i}"></td><td id="fC${i}"></td><td id="fN${i}"></td><td id="fT${i}"></td><td id="fR${i}"></td>`;
+    tbody.appendChild(tr);
+    $("fname" + i).value = f.name;
+    $("chips" + i).value = f.chips;
+    $("fname" + i).addEventListener("input", (e) => { f.name = e.target.value; delete f.short; update(); });
+    $("chips" + i).addEventListener("input", (e) => {
+      const v = parseNum(e.target.value);
+      e.target.classList.toggle("bad", !Number.isFinite(v));
+      if (Number.isFinite(v)) { f.chips = v; f.real = false; f.edited = true; update(); }   // edited: no longer the announced count
+    });
+  });
+}
+
+// ---------- Chart ----------
+const W = 820, H = 520, M = { l: 80, r: 80, t: 20, b: 56 };
+const svgNS = "http://www.w3.org/2000/svg";
+const REAL = "#FFB000";
+
+function el(tag, attrs, text) {
+  const n = document.createElementNS(svgNS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function showTip(ev, html) {
+  const tip = $("tip");
+  tip.innerHTML = html;
+  tip.style.display = "block";
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = ev.clientX + 14, y = ev.clientY + 14;
+  if (x + w > window.innerWidth - 8) x = ev.clientX - w - 14;
+  if (y + h > window.innerHeight - 8) y = ev.clientY - h - 14;
+  tip.style.left = Math.max(8, x) + "px";
+  tip.style.top = Math.max(8, y) + "px";
+}
+function hideTip() { $("tip").style.display = "none"; }
+
+function supText(parent, x, y, exp, anchor) {
+  const t = el("text", { x, y, "text-anchor": anchor, "font-size": 13, fill: "#c6c6c6" });
+  t.appendChild(el("tspan", {}, "10"));
+  t.appendChild(el("tspan", { dy: -6, "font-size": 10 }, String(exp)));
+  parent.appendChild(t);
+}
+
+function drawChart(p) {
+  const svg = $("chart");
+  svg.innerHTML = "";
+  const { lambda, Estar, r } = p;
+
+  // Axis ranges (decades): cover all actors and the threshold kink, with padding.
+  const Ts = actors.map(a => a.T), Bs = actors.map(a => a.B);
+  const fstats = fleets.map(f => fleetStats(f, p));
+  fstats.forEach(st => { if (Number.isFinite(st.Tstar) && st.Tstar > 0) { Ts.push(st.Tstar); Bs.push(st.Bstar); } });
+  const tKink = Estar / r;
+  let tMin = Math.floor(Math.log10(Math.min(...Ts, tKink, 1))) - 1;
+  let tMax = Math.ceil(Math.log10(Math.max(...Ts, tKink, 1e4))) + 0;
+  let bMin = Math.floor(Math.log10(Math.min(...Bs, Estar))) - 1;
+  let bMax = Math.ceil(Math.log10(Math.max(...Bs, Estar))) + 1;
+
+  const px = (T) => M.l + (Math.log10(T) - tMin) / (tMax - tMin) * (W - M.l - M.r);
+  const py = (B) => H - M.b - (Math.log10(B) - bMin) / (bMax - bMin) * (H - M.t - M.b);
+  const top = Math.pow(10, bMax), bottom = Math.pow(10, bMin);
+  const clampB = (B) => Math.min(Math.max(B, bottom), top);
+
+  const clipId = "plotclip";
+  const defs = el("defs", {});
+  const cp = el("clipPath", { id: clipId });
+  cp.appendChild(el("rect", { x: M.l, y: M.t, width: W - M.l - M.r, height: H - M.t - M.b }));
+  defs.appendChild(cp);
+  svg.appendChild(defs);
+
+  // Grid + ticks
+  const g = el("g", {});
+  for (let e = tMin; e <= tMax; e++) {
+    const x = px(Math.pow(10, e));
+    g.appendChild(el("line", { x1: x, x2: x, y1: M.t, y2: H - M.b, stroke: "#393939" }));
+    supText(g, x, H - M.b + 20, e, "middle");
+  }
+  for (let e = bMin; e <= bMax; e++) {
+    const y = py(Math.pow(10, e));
+    g.appendChild(el("line", { x1: M.l, x2: W - M.r, y1: y, y2: y, stroke: "#393939" }));
+    supText(g, M.l - 8, y + 4, e, "end");
+  }
+  g.appendChild(el("rect", { x: M.l, y: M.t, width: W - M.l - M.r, height: H - M.t - M.b, fill: "none", stroke: "#6f6f6f" }));
+  g.appendChild(el("text", { x: (M.l + W - M.r) / 2, y: H - 12, "text-anchor": "middle", "font-size": 14, fill: "#e0e0e0" }, "Deadline T (hours, log scale)"));
+  g.appendChild(el("text", { x: 18, y: (M.t + H - M.b) / 2, "text-anchor": "middle", "font-size": 14, fill: "#e0e0e0", transform: `rotate(-90 18 ${(M.t + H - M.b) / 2})` }, "Token budget B (log scale)"));
+  // Right axis: round dollar amounts at the current token price.
+  const dMin = Math.ceil(Math.log10(bottom * p.price / 1e6) - 1e-9), dMax = Math.floor(Math.log10(top * p.price / 1e6) + 1e-9);
+  for (let d = dMin; d <= dMax; d++) {
+    const y = py(Math.pow(10, d) / p.price * 1e6);
+    g.appendChild(el("line", { x1: W - M.r, x2: W - M.r + 5, y1: y, y2: y, stroke: "#8d8d8d" }));
+    g.appendChild(el("text", { x: W - M.r + 9, y: y + 4, "font-size": 12, fill: "#c6c6c6" }, fmtUsd(Math.pow(10, d))));
+  }
+  const midY = (M.t + H - M.b) / 2;
+  g.appendChild(el("text", { x: W - 10, y: midY, "text-anchor": "middle", "font-size": 14, fill: "#e0e0e0", transform: `rotate(90 ${W - 10} ${midY})` }, `Cost at $${p.price} per million tokens`));
+  svg.appendChild(g);
+
+  const plot = el("g", { "clip-path": `url(#${clipId})` });
+  svg.appendChild(plot);
+
+  // Threshold curve, sampled in log T, plus the exact kink at T = E*/r.
+  const samples = [];
+  const n = 400;
+  for (let i = 0; i <= n; i++) samples.push(Math.pow(10, tMin + (tMax - tMin) * i / n));
+  if (tKink > samples[0] && tKink < samples[n]) samples.push(tKink);
+  samples.sort((a, b) => a - b);
+  const pts = samples.map(T => [px(T), py(clampB(thresholdBudget(T, r, lambda, Estar)))]);
+
+  // Shaded reachable region: above the curve.
+  const poly = pts.map(([x, y]) => `${x},${y}`).join(" ") + ` ${px(samples[samples.length - 1])},${py(top)} ${px(samples[0])},${py(top)}`;
+  plot.appendChild(el("polygon", { points: poly, fill: "rgba(15,98,254,0.18)", stroke: "none" }));
+
+  // B = rT line (N = 1)
+  const tA = Math.pow(10, tMin), tB = Math.pow(10, tMax);
+  plot.appendChild(el("line", { x1: px(tA), y1: py(r * tA), x2: px(tB), y2: py(r * tB), stroke: "#8d8d8d", "stroke-width": 1.5, "stroke-dasharray": "6 5" }));
+
+  // Hardware fleets: B = C·T, a diagonal parallel to the one-agent line.
+  fleets.forEach((f, i) => {
+    const C = fstats[i].C;
+    plot.appendChild(el("line", { x1: px(tA), y1: py(C * tA), x2: px(tB), y2: py(C * tB), stroke: f.real ? REAL : FLEET, "stroke-width": f.real ? 1 : 1.5, opacity: f.real ? 0.45 : 0.7 }));
+  });
+
+  // Curve itself (skip points where threshold is infinite)
+  let d = "", pen = false;
+  samples.forEach((T, i) => {
+    const B = thresholdBudget(T, r, lambda, Estar);
+    if (!Number.isFinite(B)) { pen = false; return; }
+    // Cap far above the plot (instead of at its edge) so the clipped curve doesn't trace the top border.
+    d += (pen ? "L" : "M") + pts[i][0].toFixed(2) + "," + py(Math.min(B, top * 10)).toFixed(2);
+    pen = true;
+  });
+  plot.appendChild(el("path", { d, fill: "none", stroke: "#4589FF", "stroke-width": 3 }));
+
+  // Label for the shaded region
+  plot.appendChild(el("text", { x: W - M.r - 10, y: M.t + 22, "text-anchor": "end", "font-size": 14, fill: "#4589FF", "font-weight": 600 }, "within reach"));
+
+  // Actors
+  actors.forEach((a) => {
+    const E = effort(a.B, a.T, r, lambda);
+    const ok = E >= Estar;
+    const x = px(a.T), y = py(a.B);
+    const grp = el("g", {});
+    if (a.real) {
+      // Real-world example: gold diamond, so it never reads as one of the made-up actors.
+      const k = 10;
+      grp.appendChild(el("polygon", { points: `${x},${y - k} ${x + k},${y} ${x},${y + k} ${x - k},${y}`, fill: REAL, stroke: "#262626", "stroke-width": 2 }));
+    } else {
+      grp.appendChild(el("circle", { cx: x, cy: y, r: 8, fill: ok ? "#785EF0" : "#DC267F", stroke: "#262626", "stroke-width": 2 }));
+    }
+    const right = !a.left && x < W - M.r - 215;   // "left" keeps a label clear of a neighbor
+    const label = el("text", { x: right ? x + 13 : x - 13, y: y + 5 + (a.dy || 0), "text-anchor": right ? "start" : "end", "font-size": 14, "font-weight": 600, fill: a.real ? REAL : "#f4f4f4", stroke: "#262626", "stroke-width": 4, "paint-order": "stroke" }, a.name);
+    grp.appendChild(label);
+    grp.style.cursor = "pointer";
+    const N = a.B / (r * a.T);
+    const html =
+      `<b>${esc(a.name)}</b><br>` +
+      `<span class="k">${a.edited ? "Edited by you; no longer the published figures" : a.real ? "Real swarm run" : a.note ? "Estimate from published figures" : "Custom actor"}</span><br>` +
+      `Budget B: ${fmt(a.B)} tokens${a.usd !== undefined ? " (" + fmtUsd(a.usd) + " at $" + p.price + "/M)" : ""}<br>Deadline T: ${fmt(a.T)} h<br>` +
+      `Agents N = B/(rT): ${N < 1 ? fmt(N) + " (<1)" : fmt(N)}<br>` +
+      `Effort E: ${fmt(E)} (${fmt(E / Estar)}× E*)<br>` +
+      `Cheapest way to reach by this deadline: ${Number.isFinite(thresholdBudget(a.T, r, lambda, Estar)) ? fmtUsd(thresholdBudget(a.T, r, lambda, Estar) * p.price / 1e6) : "not possible"}<br>` +
+      `<span class="${ok ? "yes" : "no"}">${ok ? "Reaches the task" : "Does not reach the task"}</span>` +
+      (a.note && !a.edited ? `<div class="src">${esc(a.note)}<br>Source: ${esc(a.source)}</div>` : "");
+    grp.addEventListener("mousemove", (ev) => showTip(ev, html));
+    grp.addEventListener("mouseleave", hideTip);
+    plot.appendChild(grp);
+  });
+
+  // Where each fleet's line crosses the threshold.
+  fleets.forEach((f, i) => {
+    const st = fstats[i];
+    if (!Number.isFinite(st.Tstar) || st.Tstar <= 0) return;
+    const x = px(st.Tstar), y = py(st.Bstar);
+    const grp = el("g", {});
+    const col = f.real ? REAL : FLEET, dy = f.real ? (f.dy || 0) : 0, dx = f.real ? (f.dx || 0) : 0;   // offsets keep clustered lab labels apart
+    grp.appendChild(el("rect", { x: x - 7, y: y - 7, width: 14, height: 14, fill: col, stroke: "#262626", "stroke-width": 2 }));
+    const right = !f.real && !f.left && x < W - M.r - 200;   // lab labels sit to the left, where the chart is empty
+    grp.appendChild(el("text", { x: right ? x + 13 : x - 13 - dx, y: y + 5 + dy, "text-anchor": right ? "start" : "end", "font-size": 13, "font-weight": 600, fill: col, stroke: "#262626", "stroke-width": 4, "paint-order": "stroke" }, `${f.short || f.name}: ${fmtDur(st.Tstar)}`));
+    grp.style.cursor = "pointer";
+    const html =
+      `<b>${esc(f.name)}</b><br><span class="k">${f.edited ? "Edited by you; no longer the announced count" : f.real ? "Frontier lab, announced chip count" : "Example hardware fleet"}</span><br>` +
+      `Chips: ${fmt(f.chips)}` + (Number.isFinite(p.chipPrice) ? ` (${fmtUsd(f.chips * p.chipPrice)} to buy)` : "") + `<br>` +
+      `Capacity C: ${fmt(st.C)} tokens/hour<br>` +
+      `Agents N = C/r: ${st.N < 1 ? fmt(st.N) + " (<1)" : fmt(st.N)}<br>` +
+      `Reaches E* after: ${fmtDur(st.Tstar)}<br>` +
+      (Number.isFinite(st.powerMW) ? `Power draw: ${fmtPower(st.powerMW)}${st.capped ? " (capped: only " + fmt(st.chipsEff) + " chips can run)" : ""}<br>Energy for that run: ${fmt(st.energyMWh)} MWh<br>` : "") +
+      (Number.isFinite(p.rent) ? `Rental cost of that run: ${fmtUsd(st.chipsEff * st.Tstar * p.rent)}<br>` : "") +
+      `Tokens generated by then: ${fmt(st.Bstar)}` +
+      `<div class="src">` + (f.note && !f.edited ? `${esc(f.note + LAB_NOTE)}<br>Source: ${esc(f.source)}` : "Assumes every chip serves agents around the clock at the stated tokens per second.") + `</div>`;
+    grp.addEventListener("mousemove", (ev) => showTip(ev, html));
+    grp.addEventListener("mouseleave", hideTip);
+    plot.appendChild(grp);
+  });
+}
+
+// ---------- Update ----------
+function update() {
+  const p = params();
+  lambdaOut.value = p.lambda.toFixed(2);
+  estarIn.classList.toggle("bad", !Number.isFinite(p.Estar));
+  rateIn.classList.toggle("bad", !Number.isFinite(p.r));
+  priceIn.classList.toggle("bad", !Number.isFinite(p.price));
+  tpsIn.classList.toggle("bad", !Number.isFinite(p.tps));
+  chipPriceIn.classList.toggle("bad", !Number.isFinite(p.chipPrice));
+  rentIn.classList.toggle("bad", !Number.isFinite(p.rent));
+  chipWIn.classList.toggle("bad", !Number.isFinite(p.chipW));
+  powerCapIn.classList.toggle("bad", Number.isNaN(p.capMW));
+  if (Number.isNaN(p.capMW)) p.capMW = Infinity;
+  $("fleetNote").textContent = Number.isFinite(p.rent) && Number.isFinite(p.tps)
+    ? `At these settings a rented chip's tokens cost ${fmtUsd(p.rent / (p.tps * 3600) * 1e6)} per million, against $${p.price} at the API price above.` : "";
+  if (Number.isFinite(p.chipW) && Number.isFinite(p.tps)) {
+    $("fleetNote").textContent += ` Each chip yields ${fmt(p.tps / p.chipW)} tokens per joule.`;
+    if (Number.isFinite(p.capMW)) {
+      const floor = fleetStats({ chips: Infinity }, p);
+      $("fleetNote").textContent += ` With ${fmtPower(p.capMW)} available, at most ${fmt(floor.chipsEff)} chips can run, so no fleet reaches the task in under ${fmtDur(floor.Tstar)}.`;
+    }
+  }
+  const invalid = !Number.isFinite(p.Estar) || !Number.isFinite(p.r) || !Number.isFinite(p.price) || !Number.isFinite(p.tps);
+  document.querySelector("main").style.opacity = invalid ? "0.35" : "";   // dim stale results while an input is invalid
+  if (invalid) return;
+
+  fleets.forEach((f, i) => {
+    const st = fleetStats(f, p);
+    $("fcost" + i).textContent = Number.isFinite(p.chipPrice) ? fmtUsd(f.chips * p.chipPrice) : "";
+    $("fC" + i).textContent = fmt(st.C);
+    $("fN" + i).textContent = st.N < 1 ? fmt(st.N) + " (<1)" : fmt(st.N);
+    $("fT" + i).textContent = fmtDur(st.Tstar);
+    $("fdot" + i).style.background = f.real ? REAL : FLEET;
+    $("fR" + i).textContent = Number.isFinite(p.rent) ? fmtUsd(st.chipsEff * st.Tstar * p.rent) : "";
+    $("fP" + i).textContent = fmtPower(st.powerMW) + (st.capped ? " (capped)" : "");
+  });
+
+  actors.forEach((a, i) => {
+    const N = a.B / (p.r * a.T);
+    const E = effort(a.B, a.T, p.r, p.lambda);
+    const ok = E >= p.Estar;
+    $("C" + i).textContent = a.cost || fmtUsd(a.usd !== undefined ? a.usd : a.B * p.price / 1e6);
+    $("N" + i).textContent = N < 1 ? fmt(N) + " (<1)" : fmt(N);
+    $("E" + i).textContent = fmt(E);
+    $("R" + i).textContent = fmt(E / p.Estar);
+    const need = thresholdBudget(a.T, p.r, p.lambda, p.Estar);
+    $("M" + i).textContent = Number.isFinite(need) ? fmtUsd(need * p.price / 1e6) : "not possible";
+    $("ok" + i).innerHTML = ok ? '<span class="yes">reach</span>' : '<span class="no">no reach</span>';
+    const dot = $("dot" + i);
+    dot.style.background = a.real ? REAL : ok ? "#785EF0" : "#DC267F";
+    dot.style.borderRadius = a.real ? "0" : "50%";
+    dot.style.transform = a.real ? "rotate(45deg)" : "none";
+  });
+
+  const c = speedupCost(10, p.lambda);
+  $("speedup").innerHTML = p.lambda <= 0
+    ? "At λ = 0, no amount of extra compute buys a speedup."
+    : `At λ = ${p.lambda.toFixed(2)}, finishing <b>10× faster</b> costs <b>${fmt(c)}×</b> the compute (10<sup>(1−λ)/λ</sup>). ` +
+      `High λ favors actors with money and little time; low λ favors actors with time and little money.`;
+
+  drawChart(p);
+}
+
+taskSel.addEventListener("change", () => {
+  if (taskSel.value !== "custom") lambdaIn.value = taskSel.value;
+  applyEstarPreset(); update();
+});
+lambdaIn.addEventListener("input", () => {
+  const match = [...taskSel.options].find(o => o.value !== "custom" && Math.abs(Number(o.value) - Number(lambdaIn.value)) < 1e-9);
+  taskSel.value = match ? match.value : "custom";
+  applyEstarPreset(); update();
+});
+const estarPreset = $("estarPreset"), ratePreset = $("ratePreset");
+// Fill E* from its preset: "n:<tokens>" is a fixed value, "h:<hours>" is agent-time at the current r.
+function applyEstarPreset() {
+  const v = estarPreset.value;
+  if (v === "custom") return;
+  const [kind, x] = v.split(":");
+  if (kind === "n") { estarIn.value = x; return; }
+  const r = parseNum(rateIn.value);
+  if (kind === "ns") {
+    // Effort of the published run (3e11 tokens, 88 h) at the current λ and r, rounded down so the run itself still reaches it.
+    if (!Number.isFinite(r)) return;
+    const E = effort(3e11, 88, r, Number(lambdaIn.value));
+    const e = Math.floor(Math.log10(E));
+    estarIn.value = (Math.floor(E / Math.pow(10, e - 3)) / 1000) + "e" + e;
+    return;
+  }
+  if (Number.isFinite(r)) estarIn.value = fmt(r * Number(x));
+}
+estarPreset.addEventListener("change", () => { applyEstarPreset(); update(); });
+ratePreset.addEventListener("change", () => {
+  if (ratePreset.value !== "custom") rateIn.value = ratePreset.value;
+  applyEstarPreset(); update();
+});
+estarIn.addEventListener("input", () => { estarPreset.value = "custom"; update(); });
+rateIn.addEventListener("input", () => { ratePreset.value = "custom"; applyEstarPreset(); update(); });
+
+pricePreset.addEventListener("change", () => {
+  if (pricePreset.value !== "custom") priceIn.value = pricePreset.value;
+  refreshBudgets(); update();
+});
+priceIn.addEventListener("input", () => { pricePreset.value = "custom"; refreshBudgets(); update(); });
+
+hwPreset.addEventListener("change", () => { if (hwPreset.value !== "custom") tpsIn.value = hwPreset.value; update(); });
+tpsIn.addEventListener("input", () => { hwPreset.value = "custom"; update(); });
+chipPriceIn.addEventListener("input", update);
+rentIn.addEventListener("input", update);
+chipWIn.addEventListener("input", update);
+powerPreset.addEventListener("change", () => { if (powerPreset.value !== "custom") powerCapIn.value = powerPreset.value; update(); });
+powerCapIn.addEventListener("input", () => { powerPreset.value = "custom"; update(); });
+
+// ---------- Drawer ----------
+const app = $("app"), drawerBtn = $("drawerBtn");
+const narrow = window.matchMedia("(max-width: 900px)");
+function setDrawer(open) {
+  app.classList.toggle("closed", !open);
+  drawerBtn.setAttribute("aria-expanded", String(open));
+}
+drawerBtn.addEventListener("click", () => setDrawer(app.classList.contains("closed")));
+$("backdrop").addEventListener("click", () => setDrawer(false));
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && narrow.matches) setDrawer(false); });
+narrow.addEventListener("change", (e) => setDrawer(!e.matches));   // open on wide screens, closed on narrow ones
+setDrawer(!narrow.matches);
+
+refreshBudgets();
+applyEstarPreset();
+buildRows();
+buildFleetRows();
+update();
+</script>
+</body>
+</html>
