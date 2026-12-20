@@ -51,6 +51,7 @@
   th, td { white-space: nowrap; padding: 6px 5px; border-bottom: 1px solid var(--line); text-align: right; }
   th:first-child, td:first-child { text-align: left; }
   th { font-weight: 600; color: var(--muted); font-size: 13px; }
+  th[title] { cursor: help; }
   td input[type=text] { width: 64px; text-align: right; padding: 3px 5px; }
   td input[type=text].name { width: 165px; text-align: left; }
   td input.bad { border-color: var(--noreach); background: #3a1d1d; }
@@ -236,7 +237,7 @@ Task scaling multiplies E* by g(n) / g(n₀), where g is the chosen growth law a
       <div class="body">
         <div class="note" style="margin: 0 0 8px">Circles are estimates built from published dollar figures and deadlines; gold diamonds are real swarm runs. Hover a point on the chart for sources. All fields are editable.</div>
         <div style="overflow-x: auto"><table>
-          <thead><tr><th>Actor</th><th>B (tokens)</th><th>Cost</th><th>T (hours)</th><th>Agents N</th><th>Effort E</th><th>E / E*</th><th title="Cheapest budget that reaches the task by this deadline">Min. cost</th><th title="Largest task this budget and deadline can reach, as a multiple of the reference task, under the chosen growth law">Largest task</th><th>Reach?</th></tr></thead>
+          <thead><tr><th title="Who is spending the budget. Editable.">Actor</th><th title="Token budget: the total tokens the actor can pay for. Editable.">B (tokens)</th><th title="What that budget costs at the token price on the left, or the published cost for a real swarm run">Cost</th><th title="Deadline: the time the actor has, in hours. Editable.">T (hours)</th><th title="Agents the budget keeps running for the whole deadline: N = B / (rT)">Agents N</th><th title="Effort: what the swarm achieves, in the tokens a single agent would need to do the same work">Effort E</th><th title="Effort as a multiple of the effort the task requires. 1 or more means the task is within reach.">E / E*</th><th title="Cheapest budget that reaches the task by this deadline">Min. cost</th><th title="Largest task this budget and deadline can reach, as a multiple of the reference task, under the chosen growth law">Largest task</th><th title="Whether this budget and deadline reach the task (E at least E*)">Reach?</th></tr></thead>
           <tbody id="rows"></tbody>
         </table></div>
         <div class="note">N = B / (rT). Min. cost is the cheapest budget that reaches the task by that deadline, at the token price on the left. When N &lt; 1 the actor cannot keep one agent busy for the whole deadline, so E = B. Largest task is the biggest multiple of the reference task that the actor's effort reaches under the growth law chosen in Task scaling.</div>
@@ -248,7 +249,7 @@ Task scaling multiplies E* by g(n) / g(n₀), where g is the chosen growth law a
       <div class="body">
         <div class="note" style="margin: 0 0 8px">Orange squares are example chip counts. Yellow squares are frontier labs' announced chip counts; hover them on the chart for sources. Every chip is treated as the chip selected in the drawer. Editable.</div>
         <div style="overflow-x: auto"><table>
-          <thead><tr><th>Fleet</th><th>Chips</th><th>To buy</th><th>Power</th><th>Tokens / hour</th><th>Agents N</th><th>Time to reach E*</th><th>Rental cost</th><th title="Largest task the fleet can reach inside the time window set under Task scaling, as a multiple of the reference task">Largest task in window</th></tr></thead>
+          <thead><tr><th title="The hardware fleet. Editable.">Fleet</th><th title="Number of chips in the fleet. Editable.">Chips</th><th title="Purchase cost: chips × the price per installed chip on the left">To buy</th><th title="Power the running chips draw, at the watts per chip on the left. Marked when the power cap limits it.">Power</th><th title="Capacity C: tokens the fleet produces per hour">Tokens / hour</th><th title="Agents the fleet runs around the clock: N = C / r">Agents N</th><th title="How long the fleet must run before its effort reaches the task">Time to reach E*</th><th title="Cost of renting the chips for that run: chips × time × the rental price on the left">Rental cost</th><th title="Largest task the fleet can reach inside the time window set under Task scaling, as a multiple of the reference task">Largest task in window</th></tr></thead>
           <tbody id="fleetRows"></tbody>
         </table></div>
         <div class="note">A fleet runs N agents around the clock. It reaches the task when r · T · N<sup>λ</sup> = E*. Rental cost of run = chips × time × rental price. <span id="fleetNote"></span></div>
@@ -509,8 +510,9 @@ function buildRows() {
     tr.innerHTML =
       `<td><span class="dot" id="dot${i}"></span><input class="name" id="name${i}" type="text"></td>` +
       `<td><input id="B${i}" type="text"></td>` +
+      `<td id="C${i}"></td>` +
       `<td><input id="T${i}" type="text"></td>` +
-      `<td id="C${i}"></td><td id="N${i}"></td><td id="E${i}"></td><td id="R${i}"></td><td id="M${i}"></td><td id="S${i}"></td><td id="ok${i}"></td>`;
+      `<td id="N${i}"></td><td id="E${i}"></td><td id="R${i}"></td><td id="M${i}"></td><td id="S${i}"></td><td id="ok${i}"></td>`;
     tbody.appendChild(tr);
     $("name" + i).value = a.name;
     $("B" + i).value = fmt(a.B);
