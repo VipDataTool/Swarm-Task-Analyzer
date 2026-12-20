@@ -21,6 +21,14 @@ budget, a deadline, a fleet of chips, or a power supply.
   how long a given number of chips needs to reach the task.
 - **Power limits.** Available power caps how many chips can run, which puts a
   floor on the time to reach any task.
+- **Task scaling (a what-if, off by default).** Pick how effort grows with
+  task size, from logarithmic through polynomial to exponential and
+  factorial, and set a size relative to the reference task. The tables then
+  show the largest task each actor or fleet can reach, and the chart draws
+  familiar problems of that type as dotted reference lines, such as counting
+  to a billion or guessing a 40-bit key. A million chips reach a linear task
+  thousands of times bigger than eight chips do, but an exponential task
+  only slightly bigger.
 
 Points on the chart are built from published figures: real swarm runs,
 actors estimated from reported budgets and time windows, and frontier labs'
@@ -43,6 +51,11 @@ editable.
 | T\* | Time to reach | How long a fleet must run to reach the task. |
 | P | Power cap | The power available to a site. It limits how many chips can run, and so sets the fastest possible time to reach a task. |
 | w | Power per chip | Watts one chip draws, including the rest of its server. |
+| g(n) | Growth law | How required effort grows with task size n: constant, logarithmic, linear, linearithmic (n log n), quadratic, cubic, polynomial (n^k), exponential (2^n) or factorial (n!). Constant, the default, means no scaling. |
+| n | Task size | Set as a multiple of the reference task, which is size 1. Required effort becomes E\* × g(n) / g(n₀). |
+| n₀ | Reference size | The size of the reference task. Not typed in: it is the n at which the growth law equals E\*, counting one token as one elementary step. About 34 for exponential growth at the default E\*. Polynomial laws do not need it. |
+| | Largest task | The biggest multiple of the reference task that an actor's effort reaches under the chosen growth law. For fleets, within a time window you set (30 days by default). |
+| | Example problem | A dotted line on the chart: the threshold of a familiar problem of the chosen type, at one token per step. |
 | | Swarm | Many AI agents working on one task in parallel. |
 | | Dwell time | How long an intrusion runs before it is detected. Used here as a stand-in for an attacker's deadline. |
 | | Estimate | A point built from a published dollar figure and time window, assuming the whole sum is spent on tokens. That is an upper bound, except for the Hobbyist: a subscription usually allows more usage than the same money buys through the API. |
@@ -53,6 +66,13 @@ editable.
 This is a comparison tool, not a forecast. The effort that real tasks require
 is unmeasured, λ has only been measured for swarms of 1 to 16 agents, and a
 token is treated as a token whatever model produced it.
+
+Task scaling is the one part with no published figure behind it. "Size" has
+no agreed measure for real tasks, and how an agent's token use grows with
+size is largely unmeasured. The growth laws and example problems describe
+textbook algorithms, and one token per step is a convention. Read it as a
+way to see how the shape of a problem changes the picture, not as an
+estimate for any real task.
 
 ## Running it
 
