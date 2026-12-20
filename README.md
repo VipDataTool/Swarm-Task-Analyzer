@@ -2,7 +2,7 @@
 
 **Who can afford an AI-swarm capability, and by when?**
 
-[Open the live demo](https://vipdatatool.github.io/swarm-task-analyzer/)
+[Open the live demo](https://swarm-task-analyzer.com/)
 
 Toby Ord's essay [Swarm Scaling](https://www.tobyord.com/writing/swarm-scaling)
 measures how much a swarm of AI agents gains from adding agents, using a
