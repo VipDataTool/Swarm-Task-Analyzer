@@ -173,6 +173,9 @@
       </select>
       <input id="tps" type="text" value="4134" style="margin-top: 6px">
       <div class="hint">Nvidia-reported MLPerf Inference results, server mode, per chip: Llama 2 70B from v5.0, DeepSeek-R1 from v5.1 (the H200 DeepSeek figure is not verified by MLCommons). These are open-weight models; a bigger or reasoning model runs slower on the same chip.</div>
+      <label for="quality">Token quality of the fleet's model</label>
+      <input id="quality" type="text" value="1.0">
+      <div class="hint">How much one token from the model the fleet runs is worth, against one token from the frontier model behind the reference run and Ord's λ. 1 treats them as equal, which is the default; 0.1 means ten fleet tokens do the work of one. No measured value exists, so this is a what-if. It applies to fleets only: budget actors buy frontier tokens at the price above.</div>
       <label for="chipPrice">Price per installed chip ($)</label>
       <input id="chipPrice" type="text" value="40000">
       <div class="hint">Sources give $30,000 to $40,000 per H200 and about $300,000 for an 8-chip system; this is the top of that range. Change it for other chips.</div>
@@ -207,6 +210,7 @@
     A task needing effort E* is within reach when E ≥ E*.
 A hardware fleet producing C tokens per hour has <code>B = C · T</code>, so its agent count <code>N = C / r</code> is fixed and its effort grows in step with time.
 Power caps a fleet: with P watts available and w watts per chip, at most <code>P / w</code> chips can run, which sets a floor on the time to reach any task.
+Token quality q scales a fleet's effort: a fleet running a weaker model gains q times the effort per hour.
 Task scaling multiplies E* by g(n) / g(n₀), where g is the chosen growth law and n is the task's size; at the reference size the factor is 1.
     <strong>Caveat:</strong> λ is assumed constant with swarm size; Ord's data only supports this from 1 to 16 agents.
   </div>
@@ -252,7 +256,7 @@ Task scaling multiplies E* by g(n) / g(n₀), where g is the chosen growth law a
           <thead><tr><th title="The hardware fleet. Editable.">Fleet</th><th title="Number of chips in the fleet. Editable.">Chips</th><th title="Purchase cost: chips × the price per installed chip on the left">To buy</th><th title="Power the running chips draw, at the watts per chip on the left. Marked when the power cap limits it.">Power</th><th title="Capacity C: tokens the fleet produces per hour">Tokens / hour</th><th title="Agents the fleet runs around the clock: N = C / r">Agents N</th><th title="How long the fleet must run before its effort reaches the task">Time to reach E*</th><th title="Cost of renting the chips for that run: chips × time × the rental price on the left">Rental cost</th><th title="Largest task the fleet can reach inside the time window set under Task scaling, as a multiple of the reference task">Largest task in window</th></tr></thead>
           <tbody id="fleetRows"></tbody>
         </table></div>
-        <div class="note">A fleet runs N agents around the clock. It reaches the task when r · T · N<sup>λ</sup> = E*. Rental cost of run = chips × time × rental price. <span id="fleetNote"></span></div>
+        <div class="note">A fleet runs N agents around the clock. It reaches the task when q · r · T · N<sup>λ</sup> = E*, where q is the token quality set on the left (1 by default). Rental cost of run = chips × time × rental price. <span id="fleetNote"></span></div>
       </div>
     </details>
   </main>
@@ -415,7 +419,7 @@ function fleetStats(f, p) {
   const powerMW = Number.isFinite(p.chipW) ? chipsEff * p.chipW / 1e6 : NaN;
   const C = chipsEff * p.tps * 3600;
   const N = C / p.r;
-  const perHour = N >= 1 ? p.r * Math.pow(N, p.lambda) : C;   // effort gained per hour
+  const perHour = (N >= 1 ? p.r * Math.pow(N, p.lambda) : C) * p.quality;   // effort gained per hour, in reference-model tokens
   const Tstar = p.Estar / perHour;
   return { C, N, Tstar, Bstar: C * Tstar, chipsEff, capped, powerMW, energyMWh: powerMW * Tstar };
 }
@@ -439,6 +443,7 @@ function fmtDur(h) {
 
 const $ = (id) => document.getElementById(id);
 const priceIn = $("price"), pricePreset = $("pricePreset");
+const qualityIn = $("quality");
 const tpsIn = $("tps"), hwPreset = $("hwPreset"), chipPriceIn = $("chipPrice"), rentIn = $("rent");
 const chipWIn = $("chipW"), powerCapIn = $("powerCap"), powerPreset = $("powerPreset");
 const growthSel = $("growth"), sizeIn = $("size"), polyKIn = $("polyK"), fleetWinIn = $("fleetWin");
@@ -497,7 +502,7 @@ function params() {
   // Required effort at this size. Capped so that an out-of-reach task stays a finite number the rest of the code can handle.
   const Estar = Number.isFinite(gl) ? Math.min(Ebase * Math.pow(10, Math.min(gl, 300)), 1e300) : NaN;
   return { lambda: Number(lambdaIn.value), Estar, Ebase, g, size, gl, fleetWin: parseNum(fleetWinIn.value), r: parseNum(rateIn.value), price: parseNum(priceIn.value),
-           tps: parseNum(tpsIn.value), chipPrice: parseNum(chipPriceIn.value), rent: parseNum(rentIn.value),
+           tps: parseNum(tpsIn.value), quality: parseNum(qualityIn.value), chipPrice: parseNum(chipPriceIn.value), rent: parseNum(rentIn.value),
            chipW: parseNum(chipWIn.value), capMW: powerCapIn.value.trim() === "" ? Infinity : parseNum(powerCapIn.value) };
 }
 
@@ -773,6 +778,7 @@ function update() {
   rateIn.classList.toggle("bad", !Number.isFinite(p.r));
   priceIn.classList.toggle("bad", !Number.isFinite(p.price));
   tpsIn.classList.toggle("bad", !Number.isFinite(p.tps));
+  qualityIn.classList.toggle("bad", !Number.isFinite(p.quality));
   chipPriceIn.classList.toggle("bad", !Number.isFinite(p.chipPrice));
   rentIn.classList.toggle("bad", !Number.isFinite(p.rent));
   chipWIn.classList.toggle("bad", !Number.isFinite(p.chipW));
@@ -782,12 +788,14 @@ function update() {
     ? `At these settings a rented chip's tokens cost ${fmtUsd(p.rent / (p.tps * 3600) * 1e6)} per million, against $${p.price} at the API price above.` : "";
   if (Number.isFinite(p.chipW) && Number.isFinite(p.tps)) {
     $("fleetNote").textContent += ` Each chip yields ${fmt(p.tps / p.chipW)} tokens per joule.`;
+    if (Number.isFinite(p.quality) && p.quality !== 1 && Number.isFinite(p.rent))
+      $("fleetNote").textContent += ` At a token quality of ${fmt(p.quality)}, that is ${fmtUsd(p.rent / (p.tps * 3600) * 1e6 / p.quality)} per million reference-quality tokens.`;
     if (Number.isFinite(p.capMW)) {
       const floor = fleetStats({ chips: Infinity }, p);
       $("fleetNote").textContent += ` With ${fmtPower(p.capMW)} available, at most ${fmt(floor.chipsEff)} chips can run, so no fleet reaches the task in under ${fmtDur(floor.Tstar)}.`;
     }
   }
-  const invalid = !Number.isFinite(p.Estar) || !Number.isFinite(p.r) || !Number.isFinite(p.price) || !Number.isFinite(p.tps);
+  const invalid = !Number.isFinite(p.Estar) || !Number.isFinite(p.r) || !Number.isFinite(p.price) || !Number.isFinite(p.tps) || !Number.isFinite(p.quality);
   document.querySelector("main").style.opacity = invalid ? "0.35" : "";   // dim stale results while an input is invalid
   if (invalid) return;
 
@@ -877,6 +885,7 @@ growthSel.addEventListener("change", update);
 
 hwPreset.addEventListener("change", () => { if (hwPreset.value !== "custom") tpsIn.value = hwPreset.value; update(); });
 tpsIn.addEventListener("input", () => { hwPreset.value = "custom"; update(); });
+qualityIn.addEventListener("input", update);
 chipPriceIn.addEventListener("input", update);
 rentIn.addEventListener("input", update);
 chipWIn.addEventListener("input", update);
