@@ -94,6 +94,7 @@
 
       <label for="estar">Required effort E* (tokens)</label>
       <select id="estarPreset">
+        <option value="ns:" selected>Navier–Stokes swarm at this λ</option>
         <option value="n:3e9">Navier–Stokes swarm, if λ = 0.5 (3e9)</option>
         <option value="n:1.6e10">Navier–Stokes swarm, if λ = 0.68 (1.6e10)</option>
         <option value="n:3e11">Navier–Stokes swarm, every token used (3e11)</option>
@@ -102,7 +103,7 @@
         <option value="custom">Custom</option>
       </select>
       <input id="estar" type="text" value="3e9" style="margin-top: 6px">
-      <div class="hint">Single-agent-equivalent tokens the task needs. Type any value (3e9, 3000000000). Navier–Stokes presets apply the formula to OpenAI's swarm (10,000 agents, 3e7 tokens each) under an assumed λ; λ at that scale is unmeasured.</div>
+      <div class="hint">Single-agent-equivalent tokens the task needs. Type any value (3e9, 3000000000). Navier–Stokes presets apply the formula to OpenAI's swarm (300 billion tokens in 88 hours) under an assumed λ; λ at that scale is unmeasured. The first preset follows the λ slider, so that run sits exactly on the threshold.</div>
 
       <label for="rate">r: tokens per agent per hour</label>
       <select id="ratePreset">
@@ -116,6 +117,31 @@
       <div class="hint">Swarm average: 300B tokens ÷ (10,000 agents × 88 h), from Ord's essay. Tokens-per-second presets are rough generation speeds.</div>
 
       <div class="speedup" id="speedup"></div>
+      </div>
+    </details>
+    <details class="sec" open>
+      <summary>Task scaling</summary>
+      <div class="body">
+      <label for="growth">How effort grows with task size n</label>
+      <select id="growth">
+        <option value="const">Constant: no scaling (default)</option>
+        <option value="log">Logarithmic: log n</option>
+        <option value="lin">Linear: n</option>
+        <option value="nlogn">Linearithmic: n log n</option>
+        <option value="quad">Quadratic: n²</option>
+        <option value="cubic">Cubic: n³</option>
+        <option value="poly">Polynomial: n^k</option>
+        <option value="exp">Exponential: 2^n</option>
+        <option value="fact">Factorial: n!</option>
+      </select>
+      <div class="hint" id="growthEx"></div>
+      <label for="size">Task size, as a multiple of the reference task</label>
+      <div class="row"><input id="size" type="range" min="-1" max="3" step="0.01" value="0"><output id="sizeOut">1×</output></div>
+      <div id="polyRow"><label for="polyK">Exponent k</label><input id="polyK" type="text" value="1.5"></div>
+      <label for="fleetWin">Time window for fleets (hours)</label>
+      <input id="fleetWin" type="text" value="720">
+      <div class="hint" id="growthOut"></div>
+      <div class="hint">The reference task is the E* above, at size 1. A growth law gives the shape, not the amount: it scales the reference effort as the task grows or shrinks. "Size" has no agreed measure for real tasks, and how an agent's token use grows with size is largely unmeasured, so this is a what-if. The reference task's own size n₀ is not typed in: it is derived by counting one token as one elementary step, so n₀ is the n at which the growth law equals the reference effort. The polynomial types do not depend on n₀. The dotted lines on the chart are familiar problems of the chosen type, placed by the same convention: each is the threshold a task of that many steps would have. For exponential growth the base only changes n₀, not the results, so base 2 is used.</div>
       </div>
     </details>
     <details class="sec" open>
@@ -180,6 +206,7 @@
     A task needing effort E* is within reach when E ≥ E*.
 A hardware fleet producing C tokens per hour has <code>B = C · T</code>, so its agent count <code>N = C / r</code> is fixed and its effort grows in step with time.
 Power caps a fleet: with P watts available and w watts per chip, at most <code>P / w</code> chips can run, which sets a floor on the time to reach any task.
+Task scaling multiplies E* by g(n) / g(n₀), where g is the chosen growth law and n is the task's size; at the reference size the factor is 1.
     <strong>Caveat:</strong> λ is assumed constant with swarm size; Ord's data only supports this from 1 to 16 agents.
   </div>
     </details>
@@ -198,6 +225,7 @@ Power caps a fleet: with P watts available and w watts per chip, at most <code>P
           <span><span class="sw" style="border-top: 2px solid #FE6100"></span>hardware fleet (B = C · T)</span>
           <span><span class="dot" style="background: #FE6100; border-radius: 0"></span>example fleet reaches the task</span>
           <span><span class="dot" style="background: #FFB000; border-radius: 0"></span>frontier lab's announced chips</span>
+          <span id="legendMarks" style="display: none"><span class="sw" style="border-top: 2px dotted #a8a8a8"></span>example problem, at one token per step</span>
           <span>Hover a point for details.</span>
         </div>
       </div>
@@ -208,10 +236,10 @@ Power caps a fleet: with P watts available and w watts per chip, at most <code>P
       <div class="body">
         <div class="note" style="margin: 0 0 8px">Circles are estimates built from published dollar figures and deadlines; gold diamonds are real swarm runs. Hover a point on the chart for sources. All fields are editable.</div>
         <div style="overflow-x: auto"><table>
-          <thead><tr><th>Actor</th><th>B (tokens)</th><th>Cost</th><th>T (hours)</th><th>Agents N</th><th>Effort E</th><th>E / E*</th><th title="Cheapest budget that reaches the task by this deadline">Min. cost</th><th>Reach?</th></tr></thead>
+          <thead><tr><th>Actor</th><th>B (tokens)</th><th>Cost</th><th>T (hours)</th><th>Agents N</th><th>Effort E</th><th>E / E*</th><th title="Cheapest budget that reaches the task by this deadline">Min. cost</th><th title="Largest task this budget and deadline can reach, as a multiple of the reference task, under the chosen growth law">Largest task</th><th>Reach?</th></tr></thead>
           <tbody id="rows"></tbody>
         </table></div>
-        <div class="note">N = B / (rT). Min. cost is the cheapest budget that reaches the task by that deadline, at the token price on the left. When N &lt; 1 the actor cannot keep one agent busy for the whole deadline, so E = B.</div>
+        <div class="note">N = B / (rT). Min. cost is the cheapest budget that reaches the task by that deadline, at the token price on the left. When N &lt; 1 the actor cannot keep one agent busy for the whole deadline, so E = B. Largest task is the biggest multiple of the reference task that the actor's effort reaches under the growth law chosen in Task scaling.</div>
       </div>
     </details>
 
@@ -220,7 +248,7 @@ Power caps a fleet: with P watts available and w watts per chip, at most <code>P
       <div class="body">
         <div class="note" style="margin: 0 0 8px">Orange squares are example chip counts. Yellow squares are frontier labs' announced chip counts; hover them on the chart for sources. Every chip is treated as the chip selected in the drawer. Editable.</div>
         <div style="overflow-x: auto"><table>
-          <thead><tr><th>Fleet</th><th>Chips</th><th>To buy</th><th>Power</th><th>Tokens / hour</th><th>Agents N</th><th>Time to reach E*</th><th>Rental cost</th></tr></thead>
+          <thead><tr><th>Fleet</th><th>Chips</th><th>To buy</th><th>Power</th><th>Tokens / hour</th><th>Agents N</th><th>Time to reach E*</th><th>Rental cost</th><th title="Largest task the fleet can reach inside the time window set under Task scaling, as a multiple of the reference task">Largest task in window</th></tr></thead>
           <tbody id="fleetRows"></tbody>
         </table></div>
         <div class="note">A fleet runs N agents around the clock. It reaches the task when r · T · N<sup>λ</sup> = E*. Rental cost of run = chips × time × rental price. <span id="fleetNote"></span></div>
@@ -255,18 +283,111 @@ function speedupCost(k, lambda) {
   return lambda <= 0 ? Infinity : Math.pow(k, (1 - lambda) / lambda);
 }
 
+// ---------- Task scaling ----------
+// log Γ(x), Lanczos approximation; used for factorial growth at non-integer sizes.
+function lgamma(x) {
+  const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+  if (x < 0.5) return Math.log(Math.PI / Math.abs(Math.sin(Math.PI * x))) - lgamma(1 - x);
+  x -= 1;
+  let a = c[0];
+  const t = x + 7.5;
+  for (let i = 1; i < 9; i++) a += c[i] / (x + i);
+  return 0.5 * Math.log(2 * Math.PI) + (x + 0.5) * Math.log(t) - t + Math.log(a);
+}
+
+// Size of the reference task under the convention that one token is one elementary step:
+// the n at which the growth law itself equals the reference effort E. Polynomial laws need none.
+function referenceSize(type, E) {
+  const solve = (f) => { let lo = 1, hi = 1e18; for (let i = 0; i < 200; i++) { const mid = Math.sqrt(lo * hi); if (f(mid) < E) lo = mid; else hi = mid; } return lo; };
+  switch (type) {
+    case "exp":   return Math.log2(E);                                  // 2^n = E
+    case "fact":  return solve(n => Math.exp(Math.min(lgamma(n + 1), 700)));   // n! = E
+    case "nlogn": return solve(n => n * Math.log2(n));                  // n log2 n = E
+    default:      return NaN;                                           // log: 2^E, too large to show; others: not needed
+  }
+}
+
+// log10 of the factor by which required effort changes at size multiple s (s = 1 is the reference task).
+// Returned as a logarithm so exponential and factorial growth cannot overflow. g.E is the reference effort, g.n0 its derived size.
+function growthLog10(s, g) {
+  const L = Math.log10, n0 = g.n0;
+  switch (g.type) {
+    case "log":   return L(Math.max(1 + Math.log2(s) / g.E, 1e-300));   // log2(s·n0) / log2(n0), with log2(n0) = E
+    case "lin":   return L(s);
+    case "nlogn": return s * n0 <= 1 ? -Infinity : L(s) + L(Math.log(s * n0) / Math.log(n0));
+    case "quad":  return 2 * L(s);
+    case "cubic": return 3 * L(s);
+    case "poly":  return g.k * L(s);
+    case "exp":   return (s - 1) * L(g.E);                              // 2^(n0·(s−1)) = E^(s−1)
+    case "fact":  return (lgamma(s * n0 + 1) - lgamma(n0 + 1)) / Math.LN10;
+    default:      return 0;
+  }
+}
+
+// Largest size multiple whose required effort (Ebase × growth) is within effort E. Every law here rises with s, so bisect on log10 s.
+function largestSize(E, Ebase, g) {
+  if (!(E > 0) || !(Ebase > 0)) return NaN;
+  const target = Math.log10(E / Ebase);
+  if (g.type === "const") return target >= 0 ? Infinity : 0;
+  let lo = -9, hi = 12;
+  if (growthLog10(Math.pow(10, lo), g) > target) return 0;
+  if (growthLog10(Math.pow(10, hi), g) <= target) return Infinity;
+  for (let i = 0; i < 80; i++) {
+    const mid = (lo + hi) / 2;
+    if (growthLog10(Math.pow(10, mid), g) <= target) lo = mid; else hi = mid;
+  }
+  return Math.pow(10, lo);
+}
+
+function fmtSize(s, g) {
+  if (Number.isNaN(s)) return "";
+  if (g.type === "const") return s > 0 ? "any size" : "none";
+  if (s === 0) return "none";
+  if (!Number.isFinite(s)) return "> 1e12×";
+  return fmt(s) + "×";
+}
+
+// A familiar problem whose classical cost follows each law. These describe textbook algorithms, not how an agent's token use grows.
+const GROWTH_EXAMPLES = {
+  const: "Cost does not depend on size. Example: fetching the item at a known position in a list, or checking whether a number is even by its last digit.",
+  log:   "Each step halves what is left. Example: finding a name in a sorted phone book by opening it in the middle and discarding half each time (binary search). Too cheap to plot: searching a sorted list of a billion names takes about 30 steps.",
+  lin:   "Every item is handled once. Example: counting to n, or finding the largest number in an unsorted list.",
+  nlogn: "Example: sorting a list of n items with an efficient method such as merge sort.",
+  quad:  "Every pair is handled. Example: checking a list for duplicates by comparing each item with every other, or multiplying two n-digit numbers by hand.",
+  cubic: "Example: multiplying two n × n matrices the schoolbook way. Fully resolving a turbulent flow also grows roughly with the cube of its Reynolds number.",
+  poly:  "Cost grows as a fixed power of size. Example: checking every group of k items out of n, which grows roughly as n^k; faster matrix multiplication grows as about n^2.8.",
+  exp:   "Each extra unit of size doubles the work. Example: trying every subset of n items to find one that adds up to a target, or guessing an n-bit key.",
+  fact:  "Every ordering is tried. Example: finding the shortest route through n cities by checking every possible order (brute-force travelling salesman).",
+};
+
+// Familiar problems drawn on the chart as reference thresholds: [label, steps]. One step is counted as one token,
+// the same convention that derives n₀, so each sits where a task of that effort would.
+function growthMarks(g) {
+  const lg2 = Math.log2, f = (n) => Math.exp(lgamma(n + 1));
+  switch (g.type) {
+    case "lin":   return [["count to a million", 1e6], ["count to a billion", 1e9], ["count to a trillion", 1e12]];
+    case "nlogn": return [["sort a million items", 1e6 * lg2(1e6)], ["sort a billion items", 1e9 * lg2(1e9)], ["sort a trillion items", 1e12 * lg2(1e12)]];
+    case "quad":  return [["compare every pair of 10,000 items", 1e8], ["every pair of 100,000 items", 1e10], ["every pair of a million items", 1e12]];
+    case "cubic": return [["multiply two 100 × 100 matrices", 1e6], ["two 1,000 × 1,000 matrices", 1e9], ["two 10,000 × 10,000 matrices", 1e12]];
+    case "poly":  return Number.isFinite(g.k) ? [[`1,000 items at n^${g.k}`, Math.pow(1e3, g.k)], [`10,000 items at n^${g.k}`, Math.pow(1e4, g.k)], [`100,000 items at n^${g.k}`, Math.pow(1e5, g.k)]] : [];
+    case "exp":   return [["guess a 20-bit key", Math.pow(2, 20)], ["guess a 30-bit key", Math.pow(2, 30)], ["guess a 40-bit key", Math.pow(2, 40)]];
+    case "fact":  return [["best route through 10 cities", f(10)], ["through 12 cities", f(12)], ["through 15 cities", f(15)]];
+    default:      return [];   // constant and logarithmic problems cost too few steps to appear on these axes
+  }
+}
+
 // ---------- State ----------
 const UPPER = " Assumes the whole sum is spent on tokens, which is an upper bound.";
 const actors = [
   { name: "Hobbyist", usd: 200, T: 720,
-    note: "$200 is one month of a top-tier consumer AI subscription; the deadline is that month." + UPPER, source: "Claude Max and ChatGPT Pro list prices" },
+    note: "$200 is one month of a top-tier consumer AI subscription; the deadline is that month. Priced here as $200 of API tokens, which is a lower bound: a subscription usually allows more usage than the same money buys through the API.", source: "Claude Max and ChatGPT Pro list prices" },
   { name: "Ransomware crew", usd: 59556, T: 120, left: true,
     note: "$59,556 was the median ransomware payment in 2025. The 5-day deadline is the median ransomware dwell time before detection (2023)." + UPPER, source: "Chainalysis 2026 Crypto Crime Report; Mandiant M-Trends 2024" },
   { name: "All ransomware, 2025", usd: 820e6, T: 8760,
     note: "$820M is every on-chain ransomware payment in 2025; the deadline is one year." + UPPER, source: "Chainalysis 2026 Crypto Crime Report" },
   { name: "State actor", usd: 2.02e9, T: 2928, left: true,
     note: "$2.02B is the largest state-linked crypto theft total reported for 2025. The 122-day deadline is the median dwell time of long-term espionage intrusions in 2025." + UPPER, source: "Chainalysis; Mandiant M-Trends 2026" },
-  { name: "OpenAI Navier–Stokes swarm", B: 3e11, T: 88, real: true, cost: "$20M",
+  { name: "OpenAI Navier–Stokes swarm", B: 3e11, T: 88, real: true, cost: "$20M", dy: -20,
     note: "Published: 10,000 agents, 300 billion tokens, 88 hours, about $20M at API prices.", source: "Toby Ord, \u201cSwarm Scaling\u201d" },
   { name: "Anthropic C compiler", B: 2.14e9, T: 336, real: true, cost: "$20k",
     note: "Published: 16 agents, about two weeks, 2 billion input + 140 million output tokens, just under $20,000.", source: "Anthropic, \u201cBuilding a C compiler with parallel Claudes\u201d" },
@@ -274,7 +395,7 @@ const actors = [
 
 const fleets = [
   { name: "One 8-chip server", chips: 8 },
-  { name: "1,000 chips", chips: 1000 },
+  { name: "1,000 chips", chips: 1000, left: true },
   { name: "Anthropic (Rainier)", short: "Anthropic", chips: 500000, real: true, dy: 18, dx: 30,
     note: "Nearly 500,000 Trainium2 chips in AWS's Project Rainier (AWS says 'nearly half a million'). Excludes Anthropic's Google TPUs and Nvidia GPUs.", source: "AWS announcement" },
   { name: "xAI (Colossus)", short: "xAI", chips: 780000, real: true, dy: 0, dx: 16,
@@ -307,6 +428,8 @@ function fmtPower(mw) {
 
 function fmtDur(h) {
   if (!Number.isFinite(h)) return "never";
+  if (h * 3600 < 1) return "< 1 s";
+  if (h * 60 < 1) return fmt(h * 3600) + " s";
   if (h < 1) return fmt(h * 60) + " min";
   if (h < 48) return fmt(h) + " h";
   if (h < 8760) return fmt(h / 24) + " days";
@@ -317,6 +440,7 @@ const $ = (id) => document.getElementById(id);
 const priceIn = $("price"), pricePreset = $("pricePreset");
 const tpsIn = $("tps"), hwPreset = $("hwPreset"), chipPriceIn = $("chipPrice"), rentIn = $("rent");
 const chipWIn = $("chipW"), powerCapIn = $("powerCap"), powerPreset = $("powerPreset");
+const growthSel = $("growth"), sizeIn = $("size"), polyKIn = $("polyK"), fleetWinIn = $("fleetWin");
 const taskSel = $("task"), lambdaIn = $("lambda"), lambdaOut = $("lambdaOut"), estarIn = $("estar"), rateIn = $("rate");
 
 function parseNum(s) {
@@ -329,9 +453,10 @@ function fmt(x) {
   if (x === 0) return "0";
   const a = Math.abs(x);
   if (a >= 1e4 || a < 0.01) {
-    const e = Math.floor(Math.log10(a));
-    const m = x / Math.pow(10, e);
-    return (Math.round(m * 100) / 100) + "e" + e;
+    let e = Math.floor(Math.log10(a));
+    let m = Math.round(x / Math.pow(10, e) * 100) / 100;
+    if (Math.abs(m) >= 10) { m /= 10; e += 1; }   // 9.996e4 rounds to 1e5, not 10e4
+    return m + "e" + e;
   }
   if (a < 1) return String(Number(x.toPrecision(3)));   // keep 3 significant figures for small values
   return a >= 100 ? x.toFixed(0) : a >= 10 ? x.toFixed(1) : x.toFixed(2);
@@ -339,11 +464,14 @@ function fmt(x) {
 
 function fmtUsd(x) {
   if (!Number.isFinite(x)) return "";
-  const r3 = (v) => String(Number(v.toPrecision(3)));
-  if (x >= 1e9) return "$" + r3(x / 1e9) + "B";
-  if (x >= 1e6) return "$" + r3(x / 1e6) + "M";
-  if (x >= 1e3) return "$" + r3(x / 1e3) + "k";
-  return "$" + r3(x);
+  const r3 = (v) => Number(v.toPrecision(3));
+  const xr = r3(x);                       // pick the unit after rounding, so $999,999 reads $1M
+  if (xr >= 1e15) return "$" + fmt(x);
+  if (xr >= 1e12) return "$" + r3(x / 1e12) + "T";
+  if (xr >= 1e9) return "$" + r3(x / 1e9) + "B";
+  if (xr >= 1e6) return "$" + r3(x / 1e6) + "M";
+  if (xr >= 1e3) return "$" + r3(x / 1e3) + "k";
+  return "$" + xr;
 }
 
 // Actors defined by a dollar figure get their token budget from the current price.
@@ -359,7 +487,15 @@ function refreshBudgets() {
 }
 
 function params() {
-  return { lambda: Number(lambdaIn.value), Estar: parseNum(estarIn.value), r: parseNum(rateIn.value), price: parseNum(priceIn.value),
+  const Ebase = parseNum(estarIn.value);
+  const g = { type: growthSel.value, k: parseNum(polyKIn.value), E: Ebase, n0: referenceSize(growthSel.value, Ebase) };
+  const size = Math.pow(10, Number(sizeIn.value));
+  // The derived-size laws need a reference effort comfortably above one step.
+  g.ok = (g.type !== "poly" || Number.isFinite(g.k)) && (!["log", "nlogn", "exp", "fact"].includes(g.type) || Ebase > 4);
+  const gl = g.ok ? growthLog10(size, g) : NaN;
+  // Required effort at this size. Capped so that an out-of-reach task stays a finite number the rest of the code can handle.
+  const Estar = Number.isFinite(gl) ? Math.min(Ebase * Math.pow(10, Math.min(gl, 300)), 1e300) : NaN;
+  return { lambda: Number(lambdaIn.value), Estar, Ebase, g, size, gl, fleetWin: parseNum(fleetWinIn.value), r: parseNum(rateIn.value), price: parseNum(priceIn.value),
            tps: parseNum(tpsIn.value), chipPrice: parseNum(chipPriceIn.value), rent: parseNum(rentIn.value),
            chipW: parseNum(chipWIn.value), capMW: powerCapIn.value.trim() === "" ? Infinity : parseNum(powerCapIn.value) };
 }
@@ -374,7 +510,7 @@ function buildRows() {
       `<td><span class="dot" id="dot${i}"></span><input class="name" id="name${i}" type="text"></td>` +
       `<td><input id="B${i}" type="text"></td>` +
       `<td><input id="T${i}" type="text"></td>` +
-      `<td id="C${i}"></td><td id="N${i}"></td><td id="E${i}"></td><td id="R${i}"></td><td id="M${i}"></td><td id="ok${i}"></td>`;
+      `<td id="C${i}"></td><td id="N${i}"></td><td id="E${i}"></td><td id="R${i}"></td><td id="M${i}"></td><td id="S${i}"></td><td id="ok${i}"></td>`;
     tbody.appendChild(tr);
     $("name" + i).value = a.name;
     $("B" + i).value = fmt(a.B);
@@ -404,7 +540,7 @@ function buildFleetRows() {
     tr.innerHTML =
       `<td><span class="dot" id="fdot${i}" style="border-radius: 0"></span><input class="name" id="fname${i}" type="text"></td>` +
       `<td><input id="chips${i}" type="text"></td>` +
-      `<td id="fcost${i}"></td><td id="fP${i}"></td><td id="fC${i}"></td><td id="fN${i}"></td><td id="fT${i}"></td><td id="fR${i}"></td>`;
+      `<td id="fcost${i}"></td><td id="fP${i}"></td><td id="fC${i}"></td><td id="fN${i}"></td><td id="fT${i}"></td><td id="fR${i}"></td><td id="fS${i}"></td>`;
     tbody.appendChild(tr);
     $("fname" + i).value = f.name;
     $("chips" + i).value = f.chips;
@@ -458,12 +594,14 @@ function drawChart(p) {
   // Axis ranges (decades): cover all actors and the threshold kink, with padding.
   const Ts = actors.map(a => a.T), Bs = actors.map(a => a.B);
   const fstats = fleets.map(f => fleetStats(f, p));
-  fstats.forEach(st => { if (Number.isFinite(st.Tstar) && st.Tstar > 0) { Ts.push(st.Tstar); Bs.push(st.Bstar); } });
-  const tKink = Estar / r;
+  // A fleet point or threshold kink far beyond any plausible horizon is left off the axes instead of stretching them.
+  const onChart = (st) => Number.isFinite(st.Tstar) && st.Tstar > 0 && st.Tstar <= 1e6 && st.Bstar <= 1e18;
+  fstats.forEach(st => { if (onChart(st)) { Ts.push(st.Tstar); Bs.push(st.Bstar); } });
+  const tKinkTrue = Estar / r, tKink = Math.min(tKinkTrue, 1e6), EsAx = Math.min(Estar, 1e18);
   let tMin = Math.floor(Math.log10(Math.min(...Ts, tKink, 1))) - 1;
   let tMax = Math.ceil(Math.log10(Math.max(...Ts, tKink, 1e4))) + 0;
-  let bMin = Math.floor(Math.log10(Math.min(...Bs, Estar))) - 1;
-  let bMax = Math.ceil(Math.log10(Math.max(...Bs, Estar))) + 1;
+  let bMin = Math.floor(Math.log10(Math.min(...Bs, EsAx))) - 1;
+  let bMax = Math.ceil(Math.log10(Math.max(...Bs, EsAx))) + 1;
 
   const px = (T) => M.l + (Math.log10(T) - tMin) / (tMax - tMin) * (W - M.l - M.r);
   const py = (B) => H - M.b - (Math.log10(B) - bMin) / (bMax - bMin) * (H - M.t - M.b);
@@ -510,7 +648,7 @@ function drawChart(p) {
   const samples = [];
   const n = 400;
   for (let i = 0; i <= n; i++) samples.push(Math.pow(10, tMin + (tMax - tMin) * i / n));
-  if (tKink > samples[0] && tKink < samples[n]) samples.push(tKink);
+  if (tKinkTrue > samples[0] && tKinkTrue < samples[n]) samples.push(tKinkTrue);
   samples.sort((a, b) => a - b);
   const pts = samples.map(T => [px(T), py(clampB(thresholdBudget(T, r, lambda, Estar)))]);
 
@@ -526,6 +664,18 @@ function drawChart(p) {
   fleets.forEach((f, i) => {
     const C = fstats[i].C;
     plot.appendChild(el("line", { x1: px(tA), y1: py(C * tA), x2: px(tB), y2: py(C * tB), stroke: f.real ? REAL : FLEET, "stroke-width": f.real ? 1 : 1.5, opacity: f.real ? 0.45 : 0.7 }));
+  });
+
+  // Example problems for the chosen growth law: each drawn as the threshold a task of that effort would have.
+  // Keep only those whose curve actually passes through the plot.
+  const marks = growthMarks(p.g).map(([name, E]) => [name, samples.map(T => [px(T), py(Math.min(Math.max(thresholdBudget(T, r, lambda, E), bottom / 10), top * 10))])])
+    .filter(([, mp]) => mp.some(([x, y]) => x >= M.l + 10 && y >= M.t + 18 && y <= H - M.b));
+  $("legendMarks").style.display = marks.length ? "" : "none";
+  marks.forEach(([name, mp]) => {
+    plot.appendChild(el("polyline", { points: mp.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" "), fill: "none", stroke: "#a8a8a8", "stroke-width": 1.5, "stroke-dasharray": "2 5" }));
+    // Label where the curve first comes inside the plot, a little in from the left edge.
+    const at = mp.find(([x, y]) => x >= M.l + 10 && y >= M.t + 18);
+    plot.appendChild(el("text", { x: at[0] + 4, y: at[1] - 6, "font-size": 12, "font-style": "italic", fill: "#c6c6c6", stroke: "#262626", "stroke-width": 3, "paint-order": "stroke" }, name));
   });
 
   // Curve itself (skip points where threshold is infinite)
@@ -556,7 +706,7 @@ function drawChart(p) {
       grp.appendChild(el("circle", { cx: x, cy: y, r: 8, fill: ok ? "#785EF0" : "#DC267F", stroke: "#262626", "stroke-width": 2 }));
     }
     const right = !a.left && x < W - M.r - 215;   // "left" keeps a label clear of a neighbor
-    const label = el("text", { x: right ? x + 13 : x - 13, y: y + 5, "text-anchor": right ? "start" : "end", "font-size": 14, "font-weight": 600, fill: a.real ? REAL : "#f4f4f4", stroke: "#262626", "stroke-width": 4, "paint-order": "stroke" }, a.name);
+    const label = el("text", { x: right ? x + 13 : x - 13, y: y + 5 + (a.dy || 0), "text-anchor": right ? "start" : "end", "font-size": 14, "font-weight": 600, fill: a.real ? REAL : "#f4f4f4", stroke: "#262626", "stroke-width": 4, "paint-order": "stroke" }, a.name);
     grp.appendChild(label);
     grp.style.cursor = "pointer";
     const N = a.B / (r * a.T);
@@ -577,12 +727,12 @@ function drawChart(p) {
   // Where each fleet's line crosses the threshold.
   fleets.forEach((f, i) => {
     const st = fstats[i];
-    if (!Number.isFinite(st.Tstar) || st.Tstar <= 0) return;
+    if (!onChart(st)) return;
     const x = px(st.Tstar), y = py(st.Bstar);
     const grp = el("g", {});
     const col = f.real ? REAL : FLEET, dy = f.real ? (f.dy || 0) : 0, dx = f.real ? (f.dx || 0) : 0;   // offsets keep clustered lab labels apart
     grp.appendChild(el("rect", { x: x - 7, y: y - 7, width: 14, height: 14, fill: col, stroke: "#262626", "stroke-width": 2 }));
-    const right = !f.real && x < W - M.r - 200;   // lab labels sit to the left, where the chart is empty
+    const right = !f.real && !f.left && x < W - M.r - 200;   // lab labels sit to the left, where the chart is empty
     grp.appendChild(el("text", { x: right ? x + 13 : x - 13 - dx, y: y + 5 + dy, "text-anchor": right ? "start" : "end", "font-size": 13, "font-weight": 600, fill: col, stroke: "#262626", "stroke-width": 4, "paint-order": "stroke" }, `${f.short || f.name}: ${fmtDur(st.Tstar)}`));
     grp.style.cursor = "pointer";
     const html =
@@ -605,7 +755,19 @@ function drawChart(p) {
 function update() {
   const p = params();
   lambdaOut.value = p.lambda.toFixed(2);
-  estarIn.classList.toggle("bad", !Number.isFinite(p.Estar));
+  estarIn.classList.toggle("bad", !Number.isFinite(p.Ebase));
+  const gt = p.g.type;
+  $("growthEx").textContent = GROWTH_EXAMPLES[gt] || "";
+  $("polyRow").style.display = gt === "poly" ? "" : "none";
+  polyKIn.classList.toggle("bad", gt === "poly" && !Number.isFinite(p.g.k));
+  fleetWinIn.classList.toggle("bad", !Number.isFinite(p.fleetWin));
+  $("sizeOut").value = fmt(p.size) + "×";
+  $("growthOut").textContent = !Number.isFinite(p.Estar) ? "" :
+    gt === "const" ? "No scaling: the required effort is the reference E* at every size." :
+    p.gl > 290 ? "At this size the required effort is beyond any budget (more than 1e290 times the reference)." :
+    `Required effort at this size: ${fmt(p.Estar)} tokens, ${fmt(Math.pow(10, p.gl))}× the reference.` +
+    (Number.isFinite(p.g.n0) ? ` Derived size of the reference task: n₀ ≈ ${fmt(p.g.n0)}.` :
+     gt === "log" ? " The reference task's derived size is too large to show (2 to the power of its effort), so a logarithmic task barely grows." : "");
   rateIn.classList.toggle("bad", !Number.isFinite(p.r));
   priceIn.classList.toggle("bad", !Number.isFinite(p.price));
   tpsIn.classList.toggle("bad", !Number.isFinite(p.tps));
@@ -623,7 +785,9 @@ function update() {
       $("fleetNote").textContent += ` With ${fmtPower(p.capMW)} available, at most ${fmt(floor.chipsEff)} chips can run, so no fleet reaches the task in under ${fmtDur(floor.Tstar)}.`;
     }
   }
-  if (!Number.isFinite(p.Estar) || !Number.isFinite(p.r) || !Number.isFinite(p.price) || !Number.isFinite(p.tps)) return;
+  const invalid = !Number.isFinite(p.Estar) || !Number.isFinite(p.r) || !Number.isFinite(p.price) || !Number.isFinite(p.tps);
+  document.querySelector("main").style.opacity = invalid ? "0.35" : "";   // dim stale results while an input is invalid
+  if (invalid) return;
 
   fleets.forEach((f, i) => {
     const st = fleetStats(f, p);
@@ -634,6 +798,8 @@ function update() {
     $("fdot" + i).style.background = f.real ? REAL : FLEET;
     $("fR" + i).textContent = Number.isFinite(p.rent) ? fmtUsd(st.chipsEff * st.Tstar * p.rent) : "";
     $("fP" + i).textContent = fmtPower(st.powerMW) + (st.capped ? " (capped)" : "");
+    // Effort the fleet accumulates inside the time window: its hourly effort × the window.
+    $("fS" + i).textContent = Number.isFinite(p.fleetWin) ? fmtSize(largestSize(p.Estar / st.Tstar * p.fleetWin, p.Ebase, p.g), p.g) : "";
   });
 
   actors.forEach((a, i) => {
@@ -646,6 +812,7 @@ function update() {
     $("R" + i).textContent = fmt(E / p.Estar);
     const need = thresholdBudget(a.T, p.r, p.lambda, p.Estar);
     $("M" + i).textContent = Number.isFinite(need) ? fmtUsd(need * p.price / 1e6) : "not possible";
+    $("S" + i).textContent = fmtSize(largestSize(E, p.Ebase, p.g), p.g);
     $("ok" + i).innerHTML = ok ? '<span class="yes">reach</span>' : '<span class="no">no reach</span>';
     const dot = $("dot" + i);
     dot.style.background = a.real ? REAL : ok ? "#785EF0" : "#DC267F";
@@ -664,12 +831,12 @@ function update() {
 
 taskSel.addEventListener("change", () => {
   if (taskSel.value !== "custom") lambdaIn.value = taskSel.value;
-  update();
+  applyEstarPreset(); update();
 });
 lambdaIn.addEventListener("input", () => {
   const match = [...taskSel.options].find(o => o.value !== "custom" && Math.abs(Number(o.value) - Number(lambdaIn.value)) < 1e-9);
   taskSel.value = match ? match.value : "custom";
-  update();
+  applyEstarPreset(); update();
 });
 const estarPreset = $("estarPreset"), ratePreset = $("ratePreset");
 // Fill E* from its preset: "n:<tokens>" is a fixed value, "h:<hours>" is agent-time at the current r.
@@ -679,6 +846,14 @@ function applyEstarPreset() {
   const [kind, x] = v.split(":");
   if (kind === "n") { estarIn.value = x; return; }
   const r = parseNum(rateIn.value);
+  if (kind === "ns") {
+    // Effort of the published run (3e11 tokens, 88 h) at the current λ and r, rounded down so the run itself still reaches it.
+    if (!Number.isFinite(r)) return;
+    const E = effort(3e11, 88, r, Number(lambdaIn.value));
+    const e = Math.floor(Math.log10(E));
+    estarIn.value = (Math.floor(E / Math.pow(10, e - 3)) / 1000) + "e" + e;
+    return;
+  }
   if (Number.isFinite(r)) estarIn.value = fmt(r * Number(x));
 }
 estarPreset.addEventListener("change", () => { applyEstarPreset(); update(); });
@@ -694,6 +869,9 @@ pricePreset.addEventListener("change", () => {
   refreshBudgets(); update();
 });
 priceIn.addEventListener("input", () => { pricePreset.value = "custom"; refreshBudgets(); update(); });
+
+growthSel.addEventListener("change", update);
+[sizeIn, polyKIn, fleetWinIn].forEach(inp => inp.addEventListener("input", update));
 
 hwPreset.addEventListener("change", () => { if (hwPreset.value !== "custom") tpsIn.value = hwPreset.value; update(); });
 tpsIn.addEventListener("input", () => { hwPreset.value = "custom"; update(); });
@@ -717,6 +895,7 @@ narrow.addEventListener("change", (e) => setDrawer(!e.matches));   // open on wi
 setDrawer(!narrow.matches);
 
 refreshBudgets();
+applyEstarPreset();
 buildRows();
 buildFleetRows();
 update();
