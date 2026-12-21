@@ -21,6 +21,11 @@ budget, a deadline, a fleet of chips, or a power supply.
   how long a given number of chips needs to reach the task.
 - **Power limits.** Available power caps how many chips can run, which puts a
   floor on the time to reach any task.
+- **Token quality (a what-if, 1 by default).** A multiplier for how much one
+  token from the model a fleet runs is worth against one token from the
+  frontier model behind the reference run. At 0.1, ten fleet tokens do the
+  work of one, so every fleet takes ten times as long and costs ten times
+  as much to rent.
 - **Task scaling (a what-if, off by default).** Pick how effort grows with
   task size, from logarithmic through polynomial to exponential and
   factorial, and set a size relative to the reference task. The tables then
@@ -51,7 +56,8 @@ editable.
 | T\* | Time to reach | How long a fleet must run to reach the task. |
 | P | Power cap | The power available to a site. It limits how many chips can run, and so sets the fastest possible time to reach a task. |
 | w | Power per chip | Watts one chip draws, including the rest of its server. |
-| g(n) | Growth law | How required effort grows with task size n: constant, logarithmic, linear, linearithmic (n log n), quadratic, cubic, polynomial (n^k), exponential (2^n) or factorial (n!). Constant, the default, means no scaling. |
+| q | Token quality | The worth of one token from the fleet's model, relative to one from the frontier model behind the reference run and Ord's λ. 1 by default, which treats them as equal. Applies to fleets only; budget actors buy frontier tokens. No measured value exists. |
+| g(n) | Growth law | How required effort grows with task size n: constant, logarithmic, linear, linearithmic (n log n), quadratic, cubic, polynomial (n^k), exponential (2^n) or factorial (n!). Off by default ("No scaling"); constant means effort does not depend on size. |
 | n | Task size | Set as a multiple of the reference task, which is size 1. Required effort becomes E\* × g(n) / g(n₀). |
 | n₀ | Reference size | The size of the reference task. Not typed in: it is the n at which the growth law equals E\*, counting one token as one elementary step. About 34 for exponential growth at the default E\*. Polynomial laws do not need it. |
 | | Largest task | The biggest multiple of the reference task that an actor's effort reaches under the chosen growth law. For fleets, within a time window you set (30 days by default). |
@@ -64,15 +70,19 @@ editable.
 ## Limits
 
 This is a comparison tool, not a forecast. The effort that real tasks require
-is unmeasured, λ has only been measured for swarms of 1 to 16 agents, and a
-token is treated as a token whatever model produced it.
+is unmeasured, λ has only been measured for swarms of 1 to 16 agents, and by
+default a token is treated as a token whatever model produced it. The token
+quality multiplier lets you test other values, but it is a single number:
+real quality varies by task, and a weaker model may not reach a hard task at
+any budget.
 
-Task scaling is the one part with no published figure behind it. "Size" has
+Task scaling and token quality are the two parts with no published figure
+behind them. "Size" has
 no agreed measure for real tasks, and how an agent's token use grows with
 size is largely unmeasured. The growth laws and example problems describe
 textbook algorithms, and one token per step is a convention. Read it as a
 way to see how the shape of a problem changes the picture, not as an
-estimate for any real task.
+estimate for any real task. The same goes for token quality.
 
 ## Running it
 
