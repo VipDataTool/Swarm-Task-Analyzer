@@ -125,7 +125,8 @@
       <div class="body">
       <label for="growth">How effort grows with task size n</label>
       <select id="growth">
-        <option value="const">Constant: no scaling (default)</option>
+        <option value="none">No scaling (default)</option>
+        <option value="const">Constant: 1</option>
         <option value="log">Logarithmic: log n</option>
         <option value="lin">Linear: n</option>
         <option value="nlogn">Linearithmic: n log n</option>
@@ -244,7 +245,7 @@ Task scaling multiplies E* by g(n) / g(n₀), where g is the chosen growth law a
           <thead><tr><th title="Who is spending the budget. Editable.">Actor</th><th title="Token budget: the total tokens the actor can pay for. Editable.">B (tokens)</th><th title="What that budget costs at the token price on the left, or the published cost for a real swarm run">Cost</th><th title="Deadline: the time the actor has, in hours. Editable.">T (hours)</th><th title="Agents the budget keeps running for the whole deadline: N = B / (rT)">Agents N</th><th title="Effort: what the swarm achieves, in the tokens a single agent would need to do the same work">Effort E</th><th title="Effort as a multiple of the effort the task requires. 1 or more means the task is within reach.">E / E*</th><th title="Cheapest budget that reaches the task by this deadline">Min. cost</th><th title="Largest task this budget and deadline can reach, as a multiple of the reference task, under the chosen growth law">Largest task</th><th title="Whether this budget and deadline reach the task (E at least E*)">Reach?</th></tr></thead>
           <tbody id="rows"></tbody>
         </table></div>
-        <div class="note">N = B / (rT). Min. cost is the cheapest budget that reaches the task by that deadline, at the token price on the left. When N &lt; 1 the actor cannot keep one agent busy for the whole deadline, so E = B. Largest task is the biggest multiple of the reference task that the actor's effort reaches under the growth law chosen in Task scaling.</div>
+        <div class="note">N = B / (rT). Min. cost is the cheapest budget that reaches the task by that deadline, at the token price on the left. When N &lt; 1 the actor cannot keep one agent busy for the whole deadline, so E = B. Largest task is the biggest multiple of the reference task that the actor's effort reaches under the growth law chosen in Task scaling; it shows a dash while task scaling is off.</div>
       </div>
     </details>
 
@@ -345,6 +346,7 @@ function largestSize(E, Ebase, g) {
 }
 
 function fmtSize(s, g) {
+  if (g.type === "none") return "—";   // task scaling is off: there is no size to report
   if (Number.isNaN(s)) return "";
   if (g.type === "const") return s > 0 ? "any size" : "none";
   if (s === 0) return "none";
@@ -354,6 +356,7 @@ function fmtSize(s, g) {
 
 // A familiar problem whose classical cost follows each law. These describe textbook algorithms, not how an agent's token use grows.
 const GROWTH_EXAMPLES = {
+  none:  "Off: the task is the reference task as it is. Choose a growth law to ask how reach changes with task size.",
   const: "Cost does not depend on size. Example: fetching the item at a known position in a list, or checking whether a number is even by its last digit.",
   log:   "Each step halves what is left. Example: finding a name in a sorted phone book by opening it in the middle and discarding half each time (binary search). Too cheap to plot: searching a sorted list of a billion names takes about 30 steps.",
   lin:   "Every item is handled once. Example: counting to n, or finding the largest number in an unsorted list.",
@@ -495,7 +498,7 @@ function refreshBudgets() {
 function params() {
   const Ebase = parseNum(estarIn.value);
   const g = { type: growthSel.value, k: parseNum(polyKIn.value), E: Ebase, n0: referenceSize(growthSel.value, Ebase) };
-  const size = Math.pow(10, Number(sizeIn.value));
+  const size = g.type === "none" ? 1 : Math.pow(10, Number(sizeIn.value));   // with scaling off the task stays at the reference size
   // The derived-size laws need a reference effort comfortably above one step.
   g.ok = (g.type !== "poly" || Number.isFinite(g.k)) && (!["log", "nlogn", "exp", "fact"].includes(g.type) || Ebase > 4);
   const gl = g.ok ? growthLog10(size, g) : NaN;
@@ -766,11 +769,13 @@ function update() {
   const gt = p.g.type;
   $("growthEx").textContent = GROWTH_EXAMPLES[gt] || "";
   $("polyRow").style.display = gt === "poly" ? "" : "none";
+  sizeIn.disabled = gt === "none";
   polyKIn.classList.toggle("bad", gt === "poly" && !Number.isFinite(p.g.k));
   fleetWinIn.classList.toggle("bad", !Number.isFinite(p.fleetWin));
   $("sizeOut").value = fmt(p.size) + "×";
   $("growthOut").textContent = !Number.isFinite(p.Estar) ? "" :
-    gt === "const" ? "No scaling: the required effort is the reference E* at every size." :
+    gt === "none" ? "No scaling: the required effort is the reference E*." :
+    gt === "const" ? "Constant: the required effort is the reference E* at every size." :
     p.gl > 290 ? "At this size the required effort is beyond any budget (more than 1e290 times the reference)." :
     `Required effort at this size: ${fmt(p.Estar)} tokens, ${fmt(Math.pow(10, p.gl))}× the reference.` +
     (Number.isFinite(p.g.n0) ? ` Derived size of the reference task: n₀ ≈ ${fmt(p.g.n0)}.` :
