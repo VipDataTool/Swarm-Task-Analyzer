@@ -140,6 +140,9 @@
       <label for="size">Task size, as a multiple of the reference task</label>
       <div class="row"><input id="size" type="range" min="-1" max="3" step="0.01" value="0"><output id="sizeOut">1×</output></div>
       <div id="polyRow"><label for="polyK">Exponent k</label><input id="polyK" type="text" value="1.5"></div>
+      <label for="markLambda">λ for the example problems</label>
+      <div class="row"><input id="markLambda" type="range" min="0" max="1" step="0.01" value="1"><output id="markLambdaOut">1.00</output></div>
+      <div class="hint">The dotted example lines use this λ, not the task's. Running a known method is usually far easier to split between agents than discovering one, so the default is 1: perfectly parallel, where the cost is the same at any deadline and the lines are flat. Lower it to see a method that splits less cleanly. It changes only the dotted lines.</div>
       <label for="fleetWin">Time window for fleets (hours)</label>
       <input id="fleetWin" type="text" value="720">
       <div class="hint" id="growthOut"></div>
@@ -158,6 +161,24 @@
       <input id="price" type="text" value="67" style="margin-top: 6px">
       <div class="hint">Converts each actor's dollar budget to tokens. Both presets are published cost ÷ published tokens: $20M ÷ 300B, and $20k ÷ 2.14B.</div>
 
+      </div>
+    </details>
+    <details class="sec" open>
+      <summary>Price forecast</summary>
+      <div class="body">
+      <label for="trendPreset">How fast the price of a given performance falls</label>
+      <select id="trendPreset">
+        <option value="">No forecast (default)</option>
+        <option value="4.7">Slow: 4.7× per year (two years after debut)</option>
+        <option value="13">Average: 13× per year</option>
+        <option value="75">Fast: 75× per year (newly reached performance)</option>
+        <option value="custom">Custom</option>
+      </select>
+      <input id="trend" type="text" value="" placeholder="no forecast (× per year)" style="margin-top: 6px">
+      <label for="years">Years ahead</label>
+      <div class="row"><input id="years" type="range" min="0" max="5" step="0.25" value="0"><output id="yearsOut">now</output></div>
+      <div class="hint" id="trendOut"></div>
+      <div class="hint">Rates are from Epoch AI, "The plunging price of thought" (September 2026): the cost of reaching a fixed score on five benchmarks has fallen about 47% per quarter since 2023, which is 13× per year. It falls about 75× per year for performance that has just been reached for the first time, and 4.7× per year two years later. Epoch measures the dollar cost of the whole run, so the rate covers cheaper tokens and models needing fewer of them together. Here it is applied as a falling price per token of the reference model's quality, which makes each dollar budget buy more over time. It applies to budget actors only; chip rental prices are left as they are. Epoch cautions that the figures rest on barely three years of noisy data and are not exact, and a small error in the rate compounds quickly, so compare the three presets. A value below 1 models rising prices.</div>
       </div>
     </details>
     <details class="sec" open>
@@ -213,6 +234,7 @@ A hardware fleet producing C tokens per hour has <code>B = C · T</code>, so its
 Power caps a fleet: with P watts available and w watts per chip, at most <code>P / w</code> chips can run, which sets a floor on the time to reach any task.
 Token quality q scales a fleet's effort: a fleet running a weaker model gains q times the effort per hour.
 Task scaling multiplies E* by g(n) / g(n₀), where g is the chosen growth law and n is the task's size; at the reference size the factor is 1.
+The dotted example problems are thresholds drawn with their own λ, set under Task scaling, so a known method that splits cleanly can sit beside a discovery task that does not.
     <strong>Caveat:</strong> λ is assumed constant with swarm size; Ord's data only supports this from 1 to 16 agents.
   </div>
     </details>
@@ -231,7 +253,7 @@ Task scaling multiplies E* by g(n) / g(n₀), where g is the chosen growth law a
           <span><span class="sw" style="border-top: 2px solid #FE6100"></span>hardware fleet (B = C · T)</span>
           <span><span class="dot" style="background: #FE6100; border-radius: 0"></span>example fleet reaches the task</span>
           <span><span class="dot" style="background: #FFB000; border-radius: 0"></span>frontier lab's announced chips</span>
-          <span id="legendMarks" style="display: none"><span class="sw" style="border-top: 2px dotted #a8a8a8"></span>example problem, at one token per step</span>
+          <span id="legendMarks" style="display: none"><span class="sw" style="border-top: 2px dotted #a8a8a8"></span><span id="legendMarksText">example problem, at one token per step</span></span>
           <span>Hover, tap or Tab to a point for details.</span>
         </div>
       </div>
@@ -242,10 +264,10 @@ Task scaling multiplies E* by g(n) / g(n₀), where g is the chosen growth law a
       <div class="body">
         <div class="note" style="margin: 0 0 8px">Circles are estimates built from published dollar figures and deadlines; gold diamonds are real swarm runs. Hover a point on the chart for sources. All fields are editable.</div>
         <div style="overflow-x: auto"><table>
-          <thead><tr><th title="Who is spending the budget. Editable.">Actor</th><th title="Token budget: the total tokens the actor can pay for. Editable.">B (tokens)</th><th title="What that budget costs at the token price on the left, or the published cost for a real swarm run">Cost</th><th title="Deadline: the time the actor has, in hours. Editable.">T (hours)</th><th title="Agents the budget keeps running for the whole deadline: N = B / (rT)">Agents N</th><th title="Effort: what the swarm achieves, in the tokens a single agent would need to do the same work">Effort E</th><th title="Effort as a multiple of the effort the task requires. 1 or more means the task is within reach.">E / E*</th><th title="Cheapest budget that reaches the task by this deadline">Min. cost</th><th title="Largest task this budget and deadline can reach, as a multiple of the reference task, under the chosen growth law">Largest task</th><th title="Whether this budget and deadline reach the task (E at least E*)">Reach?</th></tr></thead>
+          <thead><tr><th title="Who is spending the budget. Editable.">Actor</th><th title="Token budget: the total tokens the actor can pay for. Editable.">B (tokens)</th><th title="What that budget costs at the token price on the left, or the published cost for a real swarm run">Cost</th><th title="Deadline: the time the actor has, in hours. Editable.">T (hours)</th><th title="Agents the budget keeps running for the whole deadline: N = B / (rT)">Agents N</th><th title="Effort: what the swarm achieves, in the tokens a single agent would need to do the same work">Effort E</th><th title="Effort as a multiple of the effort the task requires. 1 or more means the task is within reach.">E / E*</th><th title="Cheapest budget that reaches the task by this deadline">Min. cost</th><th title="Largest task this budget and deadline can reach, as a multiple of the reference task, under the chosen growth law">Largest task</th><th title="How long until this dollar budget reaches the task by this deadline, if the price keeps falling at the rate set under Price forecast. Counted from today's price, whatever the years-ahead slider says.">Reaches in</th><th title="Whether this budget and deadline reach the task (E at least E*)">Reach?</th></tr></thead>
           <tbody id="rows"></tbody>
         </table></div>
-        <div class="note">N = B / (rT). Min. cost is the cheapest budget that reaches the task by that deadline, at the token price on the left. When N &lt; 1 the actor cannot keep one agent busy for the whole deadline, so E = B. Largest task is the biggest multiple of the reference task that the actor's effort reaches under the growth law chosen in Task scaling; it shows a dash while task scaling is off.</div>
+        <div class="note">N = B / (rT). Min. cost is the cheapest budget that reaches the task by that deadline, at the token price on the left. When N &lt; 1 the actor cannot keep one agent busy for the whole deadline, so E = B. Largest task is the biggest multiple of the reference task that the actor's effort reaches under the growth law chosen in Task scaling; it shows a dash while task scaling is off. Reaches in is the wait until a dollar budget reaches the task at the price trend chosen under Price forecast; it shows a dash while the forecast is off, and for points defined in tokens instead of dollars.</div>
       </div>
     </details>
 
@@ -444,11 +466,23 @@ function fmtDur(h) {
   return fmt(h / 8760) + " years";
 }
 
+function fmtYears(y) { return y === 1 ? "1 year" : Number(y.toFixed(2)) + " years"; }
+
+// How long until a dollar budget covers a cost that falls `trend`× per year. NaN when there is no forecast to make.
+function yearsToReach(usd, costNow, trend) {
+  if (!Number.isFinite(trend) || !(usd > 0)) return NaN;
+  if (!Number.isFinite(costNow)) return Infinity;
+  if (usd >= costNow) return 0;
+  return trend > 1 ? Math.log(costNow / usd) / Math.log(trend) : Infinity;
+}
+
 const $ = (id) => document.getElementById(id);
 const priceIn = $("price"), pricePreset = $("pricePreset");
 const qualityIn = $("quality");
 const tpsIn = $("tps"), hwPreset = $("hwPreset"), chipPriceIn = $("chipPrice"), rentIn = $("rent");
 const chipWIn = $("chipW"), powerCapIn = $("powerCap"), powerPreset = $("powerPreset");
+const markLambdaIn = $("markLambda");
+const trendIn = $("trend"), trendPreset = $("trendPreset"), yearsIn = $("years");
 const growthSel = $("growth"), sizeIn = $("size"), polyKIn = $("polyK"), fleetWinIn = $("fleetWin");
 const taskSel = $("task"), lambdaIn = $("lambda"), lambdaOut = $("lambdaOut"), estarIn = $("estar"), rateIn = $("rate");
 
@@ -484,8 +518,17 @@ function fmtUsd(x) {
 }
 
 // Actors defined by a dollar figure get their token budget from the current price.
+// Price forecast: the price per million tokens after `years` at a decline of `trend`× per year. Off when the rate is empty.
+function forecast() {
+  const base = parseNum(priceIn.value);
+  const on = trendIn.value.trim() !== "";
+  const trend = on ? parseNum(trendIn.value) : NaN;
+  const years = Number.isFinite(trend) ? Number(yearsIn.value) : 0;
+  return { base, trend, years, bad: on && !Number.isFinite(trend), price: Number.isFinite(trend) ? base / Math.pow(trend, years) : base };
+}
+
 function refreshBudgets() {
-  const price = parseNum(priceIn.value);
+  const price = forecast().price;
   if (!Number.isFinite(price)) return;
   actors.forEach((a, i) => {
     if (a.usd === undefined) return;
@@ -496,7 +539,7 @@ function refreshBudgets() {
 }
 
 function params() {
-  const Ebase = parseNum(estarIn.value);
+  const Ebase = parseNum(estarIn.value), fc = forecast();
   const g = { type: growthSel.value, k: parseNum(polyKIn.value), E: Ebase, n0: referenceSize(growthSel.value, Ebase) };
   const size = g.type === "none" ? 1 : Math.pow(10, Number(sizeIn.value));   // with scaling off the task stays at the reference size
   // The derived-size laws need a reference effort comfortably above one step.
@@ -504,7 +547,7 @@ function params() {
   const gl = g.ok ? growthLog10(size, g) : NaN;
   // Required effort at this size. Capped so that an out-of-reach task stays a finite number the rest of the code can handle.
   const Estar = Number.isFinite(gl) ? Math.min(Ebase * Math.pow(10, Math.min(gl, 300)), 1e300) : NaN;
-  return { lambda: Number(lambdaIn.value), Estar, Ebase, g, size, gl, fleetWin: parseNum(fleetWinIn.value), r: parseNum(rateIn.value), price: parseNum(priceIn.value),
+  return { lambda: Number(lambdaIn.value), markLambda: Number(markLambdaIn.value), Estar, Ebase, g, size, gl, fleetWin: parseNum(fleetWinIn.value), r: parseNum(rateIn.value), price: fc.price, price0: fc.base, trend: fc.trend, years: fc.years, trendBad: fc.bad,
            tps: parseNum(tpsIn.value), quality: parseNum(qualityIn.value), chipPrice: parseNum(chipPriceIn.value), rent: parseNum(rentIn.value),
            chipW: parseNum(chipWIn.value), capMW: powerCapIn.value.trim() === "" ? Infinity : parseNum(powerCapIn.value) };
 }
@@ -520,7 +563,7 @@ function buildRows() {
       `<td><input id="B${i}" type="text"></td>` +
       `<td id="C${i}"></td>` +
       `<td><input id="T${i}" type="text"></td>` +
-      `<td id="N${i}"></td><td id="E${i}"></td><td id="R${i}"></td><td id="M${i}"></td><td id="S${i}"></td><td id="ok${i}"></td>`;
+      `<td id="N${i}"></td><td id="E${i}"></td><td id="R${i}"></td><td id="M${i}"></td><td id="S${i}"></td><td id="Y${i}"></td><td id="ok${i}"></td>`;
     tbody.appendChild(tr);
     $("name" + i).value = a.name;
     $("B" + i).value = fmt(a.B);
@@ -663,7 +706,7 @@ function drawChart(p) {
     g.appendChild(el("text", { x: W - M.r + 9, y: y + 4, "font-size": 12, fill: "#c6c6c6" }, fmtUsd(Math.pow(10, d))));
   }
   const midY = (M.t + H - M.b) / 2;
-  g.appendChild(el("text", { x: W - 10, y: midY, "text-anchor": "middle", "font-size": 14, fill: "#e0e0e0", transform: `rotate(90 ${W - 10} ${midY})` }, `Cost at $${p.price} per million tokens`));
+  g.appendChild(el("text", { x: W - 10, y: midY, "text-anchor": "middle", "font-size": 14, fill: "#e0e0e0", transform: `rotate(90 ${W - 10} ${midY})` }, `Cost at ${fmtUsd(p.price)} per million tokens` + (p.years > 0 ? `, ${fmtYears(p.years)} from now` : "")));
   svg.appendChild(g);
 
   const plot = el("g", { "clip-path": `url(#${clipId})` });
@@ -693,9 +736,10 @@ function drawChart(p) {
 
   // Example problems for the chosen growth law: each drawn as the threshold a task of that effort would have.
   // Keep only those whose curve actually passes through the plot.
-  const marks = growthMarks(p.g).map(([name, E]) => [name, samples.map(T => [px(T), py(Math.min(Math.max(thresholdBudget(T, r, lambda, E), bottom / 10), top * 10))])])
+  const marks = growthMarks(p.g).map(([name, E]) => [name, samples.map(T => [px(T), py(Math.min(Math.max(thresholdBudget(T, r, p.markLambda, E), bottom / 10), top * 10))])])
     .filter(([, mp]) => mp.some(([x, y]) => x >= M.l + 10 && y >= M.t + 18 && y <= H - M.b));
   $("legendMarks").style.display = marks.length ? "" : "none";
+  $("legendMarksText").textContent = `example problem, at one token per step (λ = ${p.markLambda.toFixed(2)})`;
   marks.forEach(([name, mp]) => {
     plot.appendChild(el("polyline", { points: mp.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" "), fill: "none", stroke: "#a8a8a8", "stroke-width": 1.5, "stroke-dasharray": "2 5" }));
     // Label where the curve first comes inside the plot, a little in from the left edge.
@@ -737,7 +781,7 @@ function drawChart(p) {
     const html =
       `<b>${esc(a.name)}</b><br>` +
       `<span class="k">${a.edited ? "Edited by you; no longer the published figures" : a.real ? "Real swarm run" : a.note ? "Estimate from published figures" : "Custom actor"}</span><br>` +
-      `Budget B: ${fmt(a.B)} tokens${a.usd !== undefined ? " (" + fmtUsd(a.usd) + " at $" + p.price + "/M)" : ""}<br>Deadline T: ${fmt(a.T)} h<br>` +
+      `Budget B: ${fmt(a.B)} tokens${a.usd !== undefined ? " (" + fmtUsd(a.usd) + " at " + fmtUsd(p.price) + "/M)" : ""}<br>Deadline T: ${fmt(a.T)} h<br>` +
       `Agents N = B/(rT): ${N < 1 ? fmt(N) + " (<1)" : fmt(N)}<br>` +
       `Effort E: ${fmt(E)} (${fmt(E / Estar)}× E*)<br>` +
       `Cheapest way to reach by this deadline: ${Number.isFinite(thresholdBudget(a.T, r, lambda, Estar)) ? fmtUsd(thresholdBudget(a.T, r, lambda, Estar) * p.price / 1e6) : "not possible"}<br>` +
@@ -781,6 +825,8 @@ function update() {
   $("growthEx").textContent = GROWTH_EXAMPLES[gt] || "";
   $("polyRow").style.display = gt === "poly" ? "" : "none";
   sizeIn.disabled = gt === "none";
+  markLambdaIn.disabled = growthMarks(p.g).length === 0;   // no example lines to draw for this growth law
+  $("markLambdaOut").value = p.markLambda.toFixed(2);
   polyKIn.classList.toggle("bad", gt === "poly" && !Number.isFinite(p.g.k));
   fleetWinIn.classList.toggle("bad", !Number.isFinite(p.fleetWin));
   $("sizeOut").value = fmt(p.size) + "×";
@@ -792,7 +838,13 @@ function update() {
     (Number.isFinite(p.g.n0) ? ` Derived size of the reference task: n₀ ≈ ${fmt(p.g.n0)}.` :
      gt === "log" ? " The reference task's derived size is too large to show (2 to the power of its effort), so a logarithmic task barely grows." : "");
   rateIn.classList.toggle("bad", !Number.isFinite(p.r));
-  priceIn.classList.toggle("bad", !Number.isFinite(p.price));
+  priceIn.classList.toggle("bad", !Number.isFinite(p.price0));
+  trendIn.classList.toggle("bad", p.trendBad);
+  yearsIn.disabled = !Number.isFinite(p.trend);
+  $("yearsOut").value = p.years > 0 ? fmtYears(p.years) : "now";
+  $("trendOut").textContent = !Number.isFinite(p.trend) || !Number.isFinite(p.price) ? "" :
+    p.years > 0 ? `After ${fmtYears(p.years)} at ${fmt(p.trend)}× per year, a million tokens cost ${fmtUsd(p.price)}, down from ${fmtUsd(p.price0)}. Each dollar budget buys ${fmt(p.price0 / p.price)}× the tokens.`
+                : `At ${fmt(p.trend)}× per year. The Reaches in column shows the wait for each dollar budget; move the slider to see the chart at a later date.`;
   tpsIn.classList.toggle("bad", !Number.isFinite(p.tps));
   qualityIn.classList.toggle("bad", !Number.isFinite(p.quality));
   chipPriceIn.classList.toggle("bad", !Number.isFinite(p.chipPrice));
@@ -801,7 +853,7 @@ function update() {
   powerCapIn.classList.toggle("bad", Number.isNaN(p.capMW));
   if (Number.isNaN(p.capMW)) p.capMW = Infinity;
   $("fleetNote").textContent = Number.isFinite(p.rent) && Number.isFinite(p.tps)
-    ? `At these settings a rented chip's tokens cost ${fmtUsd(p.rent / (p.tps * 3600) * 1e6)} per million, against $${p.price} at the API price above.` : "";
+    ? `At these settings a rented chip's tokens cost ${fmtUsd(p.rent / (p.tps * 3600) * 1e6)} per million, against ${fmtUsd(p.price)} at the API price above.` : "";
   if (Number.isFinite(p.chipW) && Number.isFinite(p.tps)) {
     $("fleetNote").textContent += ` Each chip yields ${fmt(p.tps / p.chipW)} tokens per joule.`;
     if (Number.isFinite(p.quality) && p.quality !== 1 && Number.isFinite(p.rent))
@@ -839,6 +891,9 @@ function update() {
     const need = thresholdBudget(a.T, p.r, p.lambda, p.Estar);
     $("M" + i).textContent = Number.isFinite(need) ? fmtUsd(need * p.price / 1e6) : "not possible";
     $("S" + i).textContent = fmtSize(largestSize(E, p.Ebase, p.g), p.g);
+    // Wait until the dollar budget reaches the task, from today's price. Only for points defined in dollars.
+    const wait = a.usd !== undefined ? yearsToReach(a.usd, need * p.price0 / 1e6, p.trend) : NaN;
+    $("Y" + i).textContent = Number.isNaN(wait) ? "—" : wait === 0 ? "now" : fmtDur(wait * 8760);
     $("ok" + i).innerHTML = ok ? '<span class="yes">reach</span>' : '<span class="no">no reach</span>';
     const dot = $("dot" + i);
     dot.style.background = a.real ? REAL : ok ? "#785EF0" : "#DC267F";
@@ -895,9 +950,15 @@ pricePreset.addEventListener("change", () => {
   refreshBudgets(); update();
 });
 priceIn.addEventListener("input", () => { pricePreset.value = "custom"; refreshBudgets(); update(); });
+trendPreset.addEventListener("change", () => {
+  if (trendPreset.value !== "custom") trendIn.value = trendPreset.value;
+  refreshBudgets(); update();
+});
+trendIn.addEventListener("input", () => { trendPreset.value = "custom"; refreshBudgets(); update(); });
+yearsIn.addEventListener("input", () => { refreshBudgets(); update(); });
 
 growthSel.addEventListener("change", update);
-[sizeIn, polyKIn, fleetWinIn].forEach(inp => inp.addEventListener("input", update));
+[sizeIn, polyKIn, fleetWinIn, markLambdaIn].forEach(inp => inp.addEventListener("input", update));
 
 hwPreset.addEventListener("change", () => { if (hwPreset.value !== "custom") tpsIn.value = hwPreset.value; update(); });
 tpsIn.addEventListener("input", () => { hwPreset.value = "custom"; update(); });
