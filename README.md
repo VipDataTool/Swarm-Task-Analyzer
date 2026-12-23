@@ -120,8 +120,7 @@ The whole tool is one file, `docs/index.html`, with no dependencies. It
 makes two kinds of network request: its own tab icon (`favicon.ico` and
 `favicon.png`, which sit beside it and are optional) and the Google
 Analytics tag at the top of the file, which loads from Google on every
-visit and counts page views. Delete that tag and the page works the same,
-offline included. `og.png` is the image shown when the link is shared; it
+visit and counts page views. `og.png` is the image shown when the link is shared; it
 is a render of the chart at default settings and is not loaded by the page
 itself. Open the page in any browser.
 
