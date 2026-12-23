@@ -232,7 +232,7 @@ Task scaling multiplies E* by g(n) / g(n₀), where g is the chosen growth law a
           <span><span class="dot" style="background: #FE6100; border-radius: 0"></span>example fleet reaches the task</span>
           <span><span class="dot" style="background: #FFB000; border-radius: 0"></span>frontier lab's announced chips</span>
           <span id="legendMarks" style="display: none"><span class="sw" style="border-top: 2px dotted #a8a8a8"></span>example problem, at one token per step</span>
-          <span>Hover a point for details.</span>
+          <span>Hover, tap or Tab to a point for details.</span>
         </div>
       </div>
     </details>
@@ -254,10 +254,10 @@ Task scaling multiplies E* by g(n) / g(n₀), where g is the chosen growth law a
       <div class="body">
         <div class="note" style="margin: 0 0 8px">Orange squares are example chip counts. Yellow squares are frontier labs' announced chip counts; hover them on the chart for sources. Every chip is treated as the chip selected in the drawer. Editable.</div>
         <div style="overflow-x: auto"><table>
-          <thead><tr><th title="The hardware fleet. Editable.">Fleet</th><th title="Number of chips in the fleet. Editable.">Chips</th><th title="Purchase cost: chips × the price per installed chip on the left">To buy</th><th title="Power the running chips draw, at the watts per chip on the left. Marked when the power cap limits it.">Power</th><th title="Capacity C: tokens the fleet produces per hour">Tokens / hour</th><th title="Agents the fleet runs around the clock: N = C / r">Agents N</th><th title="How long the fleet must run before its effort reaches the task">Time to reach E*</th><th title="Cost of renting the chips for that run: chips × time × the rental price on the left">Rental cost</th><th title="Largest task the fleet can reach inside the time window set under Task scaling, as a multiple of the reference task">Largest task in window</th></tr></thead>
+          <thead><tr><th title="The hardware fleet. Editable.">Fleet</th><th title="Number of chips in the fleet. Editable.">Chips</th><th title="Purchase cost: every chip in the fleet × the price per installed chip on the left, including chips a power cap keeps idle">To buy</th><th title="Power the running chips draw, at the watts per chip on the left. Marked when the power cap limits it.">Power</th><th title="Capacity C: tokens the fleet produces per hour">Tokens / hour</th><th title="Agents the fleet runs around the clock: N = C / r">Agents N</th><th title="How long the fleet must run before its effort reaches the task">Time to reach E*</th><th title="Cost of renting the chips for that run: chips that can run × time × the rental price on the left">Rental cost</th><th title="Largest task the fleet can reach inside the time window set under Task scaling, as a multiple of the reference task">Largest task in window</th></tr></thead>
           <tbody id="fleetRows"></tbody>
         </table></div>
-        <div class="note">A fleet runs N agents around the clock. It reaches the task when q · r · T · N<sup>λ</sup> = E*, where q is the token quality set on the left (1 by default). Rental cost of run = chips × time × rental price. <span id="fleetNote"></span></div>
+        <div class="note">A fleet runs N agents around the clock. It reaches the task when q · r · T · N<sup>λ</sup> = E*, where q is the token quality set on the left (1 by default). Rental cost of run = chips × time × rental price. Under a power cap, To buy still counts every chip in the fleet, while power, capacity, time and rental cost count only the chips the cap lets run. <span id="fleetNote"></span></div>
       </div>
     </details>
   </main>
@@ -588,6 +588,21 @@ function showTip(ev, html) {
   tip.style.top = Math.max(8, y) + "px";
 }
 function hideTip() { $("tip").style.display = "none"; }
+// Make a chart point reachable without a mouse: Tab focuses it and a tap focuses it, and either shows the same tooltip beside the point.
+function attachTip(grp, name, html) {
+  grp.setAttribute("tabindex", "0");
+  grp.setAttribute("role", "button");
+  grp.setAttribute("aria-label", name + ": details and source");
+  grp.setAttribute("aria-describedby", "tip");
+  grp.style.cursor = "pointer";
+  const atPoint = () => { const b = grp.getBoundingClientRect(); showTip({ clientX: b.left + b.width / 2, clientY: b.top + b.height / 2 }, html); };
+  grp.addEventListener("mousemove", (ev) => showTip(ev, html));
+  grp.addEventListener("mouseleave", () => { if (document.activeElement !== grp) hideTip(); });
+  grp.addEventListener("focus", atPoint);
+  grp.addEventListener("click", () => { grp.focus(); atPoint(); });
+  grp.addEventListener("blur", hideTip);
+  grp.addEventListener("keydown", (e) => { if (e.key === "Escape") { hideTip(); e.stopPropagation(); } else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); atPoint(); } });
+}
 
 function supText(parent, x, y, exp, anchor) {
   const t = el("text", { x, y, "text-anchor": anchor, "font-size": 13, fill: "#c6c6c6" });
@@ -718,7 +733,6 @@ function drawChart(p) {
     const right = !a.left && x < W - M.r - 215;   // "left" keeps a label clear of a neighbor
     const label = el("text", { x: right ? x + 13 : x - 13, y: y + 5 + (a.dy || 0), "text-anchor": right ? "start" : "end", "font-size": 14, "font-weight": 600, fill: a.real ? REAL : "#f4f4f4", stroke: "#262626", "stroke-width": 4, "paint-order": "stroke" }, a.name);
     grp.appendChild(label);
-    grp.style.cursor = "pointer";
     const N = a.B / (r * a.T);
     const html =
       `<b>${esc(a.name)}</b><br>` +
@@ -729,8 +743,7 @@ function drawChart(p) {
       `Cheapest way to reach by this deadline: ${Number.isFinite(thresholdBudget(a.T, r, lambda, Estar)) ? fmtUsd(thresholdBudget(a.T, r, lambda, Estar) * p.price / 1e6) : "not possible"}<br>` +
       `<span class="${ok ? "yes" : "no"}">${ok ? "Reaches the task" : "Does not reach the task"}</span>` +
       (a.note && !a.edited ? `<div class="src">${esc(a.note)}<br>Source: ${esc(a.source)}</div>` : "");
-    grp.addEventListener("mousemove", (ev) => showTip(ev, html));
-    grp.addEventListener("mouseleave", hideTip);
+    attachTip(grp, a.name, html);
     plot.appendChild(grp);
   });
 
@@ -744,7 +757,6 @@ function drawChart(p) {
     grp.appendChild(el("rect", { x: x - 7, y: y - 7, width: 14, height: 14, fill: col, stroke: "#262626", "stroke-width": 2 }));
     const right = !f.real && !f.left && x < W - M.r - 200;   // lab labels sit to the left, where the chart is empty
     grp.appendChild(el("text", { x: right ? x + 13 : x - 13 - dx, y: y + 5 + dy, "text-anchor": right ? "start" : "end", "font-size": 13, "font-weight": 600, fill: col, stroke: "#262626", "stroke-width": 4, "paint-order": "stroke" }, `${f.short || f.name}: ${fmtDur(st.Tstar)}`));
-    grp.style.cursor = "pointer";
     const html =
       `<b>${esc(f.name)}</b><br><span class="k">${f.edited ? "Edited by you; no longer the announced count" : f.real ? "Frontier lab, announced chip count" : "Example hardware fleet"}</span><br>` +
       `Chips: ${fmt(f.chips)}` + (Number.isFinite(p.chipPrice) ? ` (${fmtUsd(f.chips * p.chipPrice)} to buy)` : "") + `<br>` +
@@ -755,8 +767,7 @@ function drawChart(p) {
       (Number.isFinite(p.rent) ? `Rental cost of that run: ${fmtUsd(st.chipsEff * st.Tstar * p.rent)}<br>` : "") +
       `Tokens generated by then: ${fmt(st.Bstar)}` +
       `<div class="src">` + (f.note && !f.edited ? `${esc(f.note + LAB_NOTE)}<br>Source: ${esc(f.source)}` : "Assumes every chip serves agents around the clock at the stated tokens per second.") + `</div>`;
-    grp.addEventListener("mousemove", (ev) => showTip(ev, html));
-    grp.addEventListener("mouseleave", hideTip);
+    attachTip(grp, f.name, html);
     plot.appendChild(grp);
   });
 }
