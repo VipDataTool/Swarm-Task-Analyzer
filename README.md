@@ -37,7 +37,7 @@ budget, a deadline, a fleet of chips, or a power supply.
 
 Points on the chart are built from published figures: real swarm runs,
 actors estimated from reported budgets and time windows, and frontier labs'
-announced chip counts. Hover any point for its source. Every parameter is
+announced chip counts. Hover, tap or Tab to any point for its source. Every parameter is
 editable.
 
 ## Glossary
