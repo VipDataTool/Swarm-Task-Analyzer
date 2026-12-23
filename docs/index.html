@@ -175,7 +175,7 @@
 
       <label for="lambda">λ (parallelizability)</label>
       <div class="row"><input id="lambda" type="range" min="0" max="1" step="0.01" value="0.68"><output id="lambdaOut">0.68</output></div>
-      <div class="hint">0 = no gain from more agents; 1 = perfectly parallel.</div>
+      <div class="hint">λ is how well work splits between agents. At 0, extra agents add nothing. At 1, the work splits perfectly.</div>
 
       <label for="estar">Required effort E* (tokens)</label>
       <select id="estarPreset">
@@ -188,7 +188,7 @@
         <option value="custom">Custom</option>
       </select>
       <input id="estar" type="text" value="3e9" style="margin-top: 6px">
-      <div class="hint">Single-agent-equivalent tokens the task needs. Type any value (3e9, 3000000000). Navier–Stokes presets apply the formula to OpenAI's swarm (300 billion tokens in 88 hours) under an assumed λ; λ at that scale is unmeasured. The first preset follows the λ slider, so that run sits exactly on the threshold.</div>
+      <div class="hint">E* is the effort the task needs: the tokens one agent working alone would use to finish it. The Navier–Stokes presets take OpenAI's swarm run (300 billion tokens in 88 hours) and work out its effort at a given λ. The first preset follows the λ slider. You can also type a value, such as 3e9.</div>
 
       <label for="rate">r: tokens per agent per hour</label>
       <select id="ratePreset">
@@ -199,7 +199,7 @@
         <option value="custom">Custom</option>
       </select>
       <input id="rate" type="text" value="3.4e5" style="margin-top: 6px">
-      <div class="hint">Swarm average: 300B tokens ÷ (10,000 agents × 88 h), from Ord's essay. Tokens-per-second presets are rough generation speeds.</div>
+      <div class="hint">r is how many tokens one agent produces per hour. The default is the average of the Navier–Stokes swarm: 300 billion tokens ÷ (10,000 agents × 88 hours). The other presets are typical generation speeds.</div>
 
       <div class="speedup" id="speedup"></div>
       </div>
@@ -226,11 +226,11 @@
       <div id="polyRow"><label for="polyK">Exponent k</label><input id="polyK" type="text" value="1.5"></div>
       <label for="markLambda">λ for the example problems</label>
       <div class="row"><input id="markLambda" type="range" min="0" max="1" step="0.01" value="1"><output id="markLambdaOut">1.00</output></div>
-      <div class="hint">The dotted example lines use this λ, not the task's. Running a known method is usually far easier to split between agents than discovering one, so the default is 1: perfectly parallel, where the cost is the same at any deadline and the lines are flat. Lower it to see a method that splits less cleanly. It changes only the dotted lines.</div>
+      <div class="hint">The λ used to draw the dotted example lines on the chart. At 1 the lines are flat, because the cost is the same at any deadline.</div>
       <label for="fleetWin">Time window for fleets (hours)</label>
       <input id="fleetWin" type="text" value="720">
       <div class="hint" id="growthOut"></div>
-      <div class="hint">The baseline task is the E* above, at size 1. A growth law gives the shape, not the amount: it scales the reference effort as the task grows or shrinks. "Size" has no agreed measure for real tasks, and how an agent's token use grows with size is largely unmeasured, so this is a what-if. The baseline task's own size n₀ is not typed in: it is derived by counting one token as one elementary step, so n₀ is the n at which the growth law equals the reference effort. The polynomial types do not depend on n₀. The dotted lines on the chart are the example problem at three sizes, placed by the same convention. Each is drawn with the λ for the example problems above, and turns straight up at its own depth limit. Picking a growth law sets Depth below to that problem's depth. For exponential growth the base only changes n₀, not the results, so base 2 is used.</div>
+      <div class="hint">Task scaling shows how reach changes as the task gets bigger. The growth law sets how fast the required effort rises with task size, and the slider sets the size as a multiple of the baseline task. The dotted lines on the chart are familiar problems of the chosen type, counted at one token per step.</div>
       </div>
     </details>
     <details class="sec">
@@ -246,9 +246,8 @@
         <option value="custom">Custom</option>
       </select>
       <input id="depth" type="text" value="" placeholder="no limit (tokens)" style="margin-top: 6px">
-      <div class="hint" id="depthEx"></div>
       <div class="hint kv" id="depthOut"></div>
-      <div class="hint">One agent has to work through the depth, so no budget finishes sooner than depth ÷ r. A what-if: no depth has been measured for a real swarm task.</div>
+      <div class="hint">Depth is the part of a task that must be done one step after another, in tokens. The rest can be shared among agents, so depth sets how many agents are useful.</div>
       </div>
     </details>
     <details class="sec">
@@ -280,7 +279,7 @@
       <label for="years">Years ahead</label>
       <div class="row"><input id="years" type="range" min="0" max="5" step="0.25" value="0"><output id="yearsOut">now</output></div>
       <div class="hint" id="trendOut"></div>
-      <div class="hint">Rates are from Epoch AI, "The plunging price of thought" (September 2026): the cost of reaching a fixed score on five benchmarks has fallen about 47% per quarter since 2023, which is 13× per year. It falls about 75× per year for performance that has just been reached for the first time, and 4.7× per year two years later. Epoch measures the dollar cost of the whole run, so the rate covers cheaper tokens and models needing fewer of them together. Here it is applied as a falling price per token of the reference model's quality, which makes each dollar budget buy more over time. It applies to budget actors only; chip rental prices are left as they are. Epoch cautions that the figures rest on barely three years of noisy data and are not exact, and a small error in the rate compounds quickly, so compare the three presets. A value below 1 models rising prices.</div>
+      <div class="hint">The price forecast shows how reach changes as tokens get cheaper. Choose how many times cheaper a given level of performance gets each year, and how many years ahead to look. Each dollar budget then buys more tokens, while chip rental prices stay the same. The presets are the rates Epoch AI measured in "The plunging price of thought" (September 2026): 13× per year on average, 75× for newly reached performance, and 4.7× two years after it debuts.</div>
       </div>
     </details>
     <details class="sec">
@@ -296,19 +295,19 @@
         <option value="custom">Custom</option>
       </select>
       <input id="tps" type="text" value="4134" style="margin-top: 6px">
-      <div class="hint">Nvidia-reported MLPerf Inference results, server mode, per chip: Llama 2 70B from v5.0, DeepSeek-R1 from v5.1 (the H200 DeepSeek figure is not verified by MLCommons). These are open-weight models; a bigger or reasoning model runs slower on the same chip.</div>
+      <div class="hint">How many tokens one chip produces per second. The presets are Nvidia's MLPerf Inference results per chip, in server mode: Llama 2 70B from v5.0 and DeepSeek-R1 from v5.1.</div>
       <label for="quality">Token quality of the fleet's model</label>
       <input id="quality" type="text" value="1.0">
-      <div class="hint">How much one token from the model the fleet runs is worth, against one token from the frontier model behind the reference run and Ord's λ. 1 treats them as equal, which is the default; 0.1 means ten fleet tokens do the work of one. No measured value exists, so this is a what-if. It applies to fleets only: budget actors buy frontier tokens at the price above.</div>
+      <div class="hint">How much one token from the fleet's model is worth compared with one token from the frontier model. At 1 they are equal. At 0.1, ten fleet tokens do the work of one. It applies to fleets only.</div>
       <label for="chipPrice">Price per installed chip ($)</label>
       <input id="chipPrice" type="text" value="40000">
-      <div class="hint">Sources give $30,000 to $40,000 per H200 and about $300,000 for an 8-chip system; this is the top of that range. Change it for other chips.</div>
+      <div class="hint">The cost to buy one chip. Sources give $30,000 to $40,000 per H200, and the default is the top of that range.</div>
       <label for="rent">Rental price per chip-hour ($)</label>
       <input id="rent" type="text" value="4.5">
-      <div class="hint">Large providers listed $4.31 to $4.59 per chip-hour for on-demand H200s in late 2026 (Jarvislabs price guide).</div>
+      <div class="hint">The cost to rent one chip for an hour. Large providers listed $4.31 to $4.59 for an H200 in late 2026 (Jarvislabs price guide).</div>
       <label for="chipW">Power per chip (watts)</label>
       <input id="chipW" type="text" value="1275">
-      <div class="hint">Nvidia lists an 8-chip DGX H200 system at about 10.2 kW maximum, which is 1,275 W per chip. Cooling overhead is extra.</div>
+      <div class="hint">The power one chip draws, including its share of the server. Nvidia lists an 8-chip DGX H200 system at 10.2 kW, which is 1,275 W per chip. Cooling is not included.</div>
       <label for="powerCap">Power available (MW)</label>
       <select id="powerPreset">
         <option value="">No cap</option>
@@ -318,7 +317,7 @@
         <option value="custom">Custom</option>
       </select>
       <input id="powerCap" type="text" value="" placeholder="no cap" style="margin-top: 6px">
-      <div class="hint">Power limits how many chips can run at once, whatever the budget. Leave empty for no cap.</div>
+      <div class="hint">The power available to the site. It limits how many chips can run at once. Leave it empty for no limit.</div>
 
       </div>
     </details>
@@ -513,14 +512,6 @@ function usefulAgents(E, D, lambda) {
   return lambda <= 0 || 2 * D >= E ? 1 : Math.pow((E - D) / D, 1 / lambda);
 }
 
-const DEPTH_EXAMPLES = {
-  "":      "Off: a large enough budget meets any deadline.",
-  "h:1":   "A chain one agent needs an hour for, such as a long build-and-test cycle. A fixed amount: it does not grow with task size.",
-  "h:24":  "A chain one agent needs a day for, such as experiments where each result decides the next. A fixed amount: it does not grow with task size.",
-  "h:168": "A chain one agent needs a week for, such as a design where each stage rests on the last. A fixed amount: it does not grow with task size.",
-  custom:  "Tokens that must be produced one after another. A fixed amount: it does not grow with task size.",
-};
-
 // ---------- Task scaling ----------
 // log Γ(x), Lanczos approximation; used for factorial growth at non-integer sizes.
 function lgamma(x) {
@@ -605,39 +596,30 @@ function sizeOf(type, E, k) {
 // token, the same convention that derives n₀. These describe textbook algorithms, not how an agent's token use grows.
 const lg2 = Math.log2, factorial = (n) => Math.exp(lgamma(n + 1));
 const PROBLEMS = {
-  const: [{ id: "lookup", name: "Fetching one item", all: true, dl: "1 step",
-    text: "Cost does not depend on size. Example: fetching the item at a known position in a list, or checking whether a number is even by its last digit.",
-    why: "a single step, so there is nothing to share out." }],
-  log: [{ id: "bsearch", name: "Binary search", all: true, dl: "log n",
-    text: "Each step halves what is left. Example: finding a name in a sorted phone book by opening it in the middle and discarding half each time (binary search). Too cheap to plot: searching a sorted list of a billion names takes about 30 steps.",
-    why: "each step needs the answer to the one before, so only one agent can work at a time." }],
-  lin: [{ id: "max", name: "Largest item in a list", d: (n) => lg2(n), dl: "log n",
+  const: [{ id: "lookup", name: "Fetching one item", all: true,
+    text: "Cost does not depend on size. Example: fetching the item at a known position in a list, or checking whether a number is even by its last digit." }],
+  log: [{ id: "bsearch", name: "Binary search", all: true,
+    text: "Each step halves what is left. Example: finding a name in a sorted phone book by opening it in the middle and discarding half each time (binary search). Too cheap to plot: searching a sorted list of a billion names takes about 30 steps." }],
+  lin: [{ id: "max", name: "Largest item in a list", d: (n) => lg2(n),
     text: "Every item is handled once. Example: counting to n, or finding the largest number in an unsorted list.",
-    why: "agents split the list, then compare their winners in about log n rounds.",
-    marks: () => [["count to a million", 1e6], ["count to a billion", 1e9], ["count to a trillion", 1e12]] }],
-  nlogn: [{ id: "sort", name: "Sorting", d: (n) => lg2(n) * lg2(n), dl: "(log n)²",
+    marks: () => [["largest of a million items", 1e6], ["largest of a billion items", 1e9], ["largest of a trillion items", 1e12]] }],
+  nlogn: [{ id: "sort", name: "Sorting", d: (n) => lg2(n) * lg2(n),
     text: "Example: sorting a list of n items with an efficient method such as merge sort.",
-    why: "halves are sorted side by side, and only the merging waits.",
     marks: () => [["sort a million items", 1e6 * lg2(1e6)], ["sort a billion items", 1e9 * lg2(1e9)], ["sort a trillion items", 1e12 * lg2(1e12)]] }],
-  quad: [{ id: "pairs", name: "Every pair of items", d: (n) => lg2(n), dl: "log n",
+  quad: [{ id: "pairs", name: "Every pair of items", d: (n) => 2 * lg2(n),
     text: "Every pair is handled. Example: checking a list for duplicates by comparing each item with every other, or multiplying two n-digit numbers by hand.",
-    why: "no pair waits on another; only gathering the results takes turns.",
     marks: () => [["compare every pair of 10,000 items", 1e8], ["every pair of 100,000 items", 1e10], ["every pair of a million items", 1e12]] }],
-  cubic: [{ id: "matmul", name: "Matrix multiplication", d: (n) => lg2(n), dl: "log n",
+  cubic: [{ id: "matmul", name: "Matrix multiplication", d: (n) => lg2(n),
     text: "Example: multiplying two n × n matrices the schoolbook way. Fully resolving a turbulent flow also grows roughly with the cube of its Reynolds number.",
-    why: "every entry can be worked out on its own; only the adding up takes turns.",
     marks: () => [["multiply two 100 × 100 matrices", 1e6], ["two 1,000 × 1,000 matrices", 1e9], ["two 10,000 × 10,000 matrices", 1e12]] }],
-  poly: [{ id: "groups", name: "Every group of k items", d: (n) => lg2(n), dl: "log n",
+  poly: [{ id: "groups", name: "Every group of k items", d: (n, g) => g.k * lg2(n),
     text: "Cost grows as a fixed power of size. Example: checking every group of k items out of n, which grows roughly as n^k; faster matrix multiplication grows as about n^2.8.",
-    why: "no group waits on another; only gathering the results takes turns.",
     marks: (g) => Number.isFinite(g.k) ? [[`1,000 items at n^${g.k}`, Math.pow(1e3, g.k)], [`10,000 items at n^${g.k}`, Math.pow(1e4, g.k)], [`100,000 items at n^${g.k}`, Math.pow(1e5, g.k)]] : [] }],
-  exp: [{ id: "key", name: "Guessing a key", d: (n) => n, dl: "one guess",
+  exp: [{ id: "key", name: "Guessing a key", d: (n) => n,
     text: "Each extra unit of size doubles the work. Example: trying every subset of n items to find one that adds up to a target, or guessing an n-bit key.",
-    why: "no guess waits on another, so the depth is a single guess.",
     marks: () => [["guess a 20-bit key", Math.pow(2, 20)], ["guess a 30-bit key", Math.pow(2, 30)], ["guess a 40-bit key", Math.pow(2, 40)]] }],
-  fact: [{ id: "routes", name: "Every route through n cities", d: (n) => n, dl: "one route",
+  fact: [{ id: "routes", name: "Every route through n cities", d: (n) => lgamma(n + 1) / Math.LN2,
     text: "Every ordering is tried. Example: finding the shortest route through n cities by checking every possible order (brute-force travelling salesman).",
-    why: "no route waits on another, so the depth is a single route.",
     marks: () => [["best route through 10 cities", factorial(10)], ["through 12 cities", factorial(12)], ["through 15 cities", factorial(15)]] }],
 };
 const GROWTH_OFF = "Off: the task is the baseline task as it is. Choose a growth law to ask how reach changes with task size.";
@@ -645,7 +627,7 @@ const GROWTH_OFF = "Off: the task is the baseline task as it is. Choose a growth
 // Depth, in tokens, of the chosen example problem at a size that takes E steps. Rises with E for every problem here.
 function problemDepth(g) {
   const P = g.problem;
-  return (E) => P.all ? E : Math.max(1, P.d(Math.max(sizeOf(g.type, E, g.k), 2)));
+  return (E) => P.all ? E : Math.max(1, P.d(Math.max(sizeOf(g.type, E, g.k), 2), g));
 }
 
 // The example problem at three sizes, drawn on the chart as reference thresholds: [label, steps].
@@ -1290,7 +1272,7 @@ function update() {
   const gt = p.g.type;
   const P = p.g.problem;
   $("growthEx").textContent = P ? P.text : GROWTH_OFF;
-  depthMatch.textContent = P ? `Example problem's depth: ${P.dl}` : "Example problem's depth (needs a growth law)";
+  depthMatch.textContent = P ? "Example problem's depth" : "Example problem's depth (needs a growth law)";
   $("polyRow").style.display = gt === "poly" ? "" : "none";
   sizeIn.disabled = gt === "none";
   markLambdaIn.disabled = growthMarks(p.g).length === 0;   // no example lines to draw for this growth law
@@ -1308,13 +1290,12 @@ function update() {
   const dv = depthPreset.value, dOn = p.dp.kind !== "off";
   if (dv !== "custom") depthIn.value = dOn && Number.isFinite(p.Estar) ? fmt(p.D) : "";   // a preset fills the field; typing in it switches to Custom
   depthIn.classList.toggle("bad", !!p.dp.bad);
-  $("depthEx").textContent = dv === "match" && P ? `${P.name}: ${P.why}` : DEPTH_EXAMPLES[dv] || "";
   const share = p.D / p.Estar * 100, kv = (k, v) => `<div><span>${k}</span><b>${v}</b></div>`;
   $("depthOut").innerHTML = !dOn || !Number.isFinite(p.Estar) || !Number.isFinite(p.r) ? "" :
     kv("Depth", `${fmt(p.D)} tokens`) +
     kv("Share of the required effort", share >= 99.95 ? "100%" : share < 0.01 ? "under 0.01%" : Number(share.toPrecision(2)) + "%") +
     kv("Fastest possible", fmtDur(p.Tmin)) +
-    kv("Half the time on the chain at", p.D >= p.Estar ? "1 agent" : `${fmt(usefulAgents(p.Estar, p.D, p.lambda))} agents`) +
+    kv("Useful agents", fmt(usefulAgents(p.Estar, p.D, p.lambda))) +
     (p.dp.kind === "fixed" && p.dp.D > p.Estar ? `<div><span>Capped at E*: depth cannot exceed the required effort.</span></div>` : "");
   rateIn.classList.toggle("bad", !Number.isFinite(p.r));
   priceIn.classList.toggle("bad", !Number.isFinite(p.price0));
@@ -1396,15 +1377,13 @@ function update() {
     ? "No task here is the baseline: the blue line comes from the E* typed under Parameters. Pick a row in the Baseline column to use it instead."
     : `Baseline task: ${tasks[activeTask].name}. It sets E* under Parameters and is the blue line on the chart.`) +
     " A measured run's required effort depends on λ, r and depth, so it moves when they change; a task you add keeps the effort you typed. Every task is drawn with the λ under Parameters." +
-    (p.g.type !== "none" && p.size !== 1 ? ` Task scaling is on, so the blue line is the baseline task at ${fmt(p.size)}× its size.` : "") +
-    (dOn ? " Depth is on: a measured run's required effort is worked out at this depth, so the run still sits on its own line. Fastest possible and Useful agents apply the depth to each task at its own size." : "");
+    (p.g.type !== "none" && p.size !== 1 ? ` Task scaling is on, so the blue line is the baseline task at ${fmt(p.size)}× its size.` : "");
 
   const c = speedupCost(10, p.lambda);
   $("speedup").innerHTML = p.lambda <= 0
     ? "At λ = 0, no amount of extra compute buys a speedup."
     : `At λ = ${p.lambda.toFixed(2)}, finishing <b>10× faster</b> costs <b>${fmt(c)}×</b> the compute (10<sup>(1−λ)/λ</sup>). ` +
-      `High λ favors actors with money and little time; low λ favors actors with time and little money.` +
-      (dOn ? " With depth on, speed costs more than this near the depth limit." : "");
+      `High λ favors actors with money and little time; low λ favors actors with time and little money.`;
 
   drawChart(p);
 }
