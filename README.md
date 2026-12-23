@@ -36,11 +36,19 @@ budget, a deadline, a fleet of chips, or a power supply.
 - **Task scaling (a what-if, off by default).** Pick how effort grows with
   task size, from logarithmic through polynomial to exponential and
   factorial, and set a size relative to the baseline task. The tables then
-  show the largest task each actor or fleet can reach, and the chart draws
-  familiar problems of that type as dotted reference lines, such as counting
-  to a billion or guessing a 40-bit key. A million chips reach a linear task
-  thousands of times bigger than eight chips do, but an exponential task
-  only slightly bigger.
+  show the largest task each actor or fleet can reach. Each growth law comes
+  with a familiar example problem, drawn at three sizes as dotted lines, and
+  each problem has its own depth. A million chips reach a linear task thousands of times bigger
+  than eight chips do, but an exponential task only slightly bigger.
+- **Depth (a what-if, off by default).** Set how much of a task must be done
+  in sequence. Picking a growth law sets it to the example problem's depth,
+  which then grows with the task's size; an agent-hour, an agent-day or a
+  typed amount can be chosen instead. One agent has to work through
+  that chain, and λ applies only to the rest. A small swarm barely notices;
+  a large one spends most of its time waiting, so each extra agent helps
+  less. The threshold bends upward and climbs toward a time no budget can
+  beat. The Tasks table shows that time for each task, and the swarm size at
+  which half the time goes on the chain.
 
 Points on the chart are built from published figures. Hover, tap or Tab
 to any point for its source. They are data, not settings, and sit in three
@@ -84,8 +92,11 @@ drawer.
 | g(n) | Growth law | How required effort grows with task size n: constant, logarithmic, linear, linearithmic (n log n), quadratic, cubic, polynomial (n^k), exponential (2^n) or factorial (n!). Off by default ("No scaling"); constant means effort does not depend on size. |
 | n | Task size | Set as a multiple of the baseline task, which is size 1. Required effort becomes E\* × g(n) / g(n₀). |
 | n₀ | Reference size | The size of the baseline task. Not typed in: it is the n at which the growth law equals E\*, counting one token as one elementary step. About 34 for exponential growth at the default E\*. Polynomial laws do not need it. |
+| D | Depth | The part of a task's required effort that must be produced one step after another, in single-agent tokens. Off by default. With it, a swarm of N agents takes T = D / r + (E\* − D) / (r · N^λ), so its effort is E = D + (rT − D) · N^λ. It can come from the example problem chosen under task scaling, in which case it grows with task size, or be set as agent-time (hours × r) or a typed value, which are fixed amounts. Never more than E\*. No measured value exists. |
+| T<sub>min</sub> | Fastest possible | D / r: the time one agent needs to work through the depth. No budget reaches the task that fast, and the cost climbs without limit as the deadline nears it. For a fleet it is D / (q · r). |
+| | Useful agents | ((E\* − D) / D)^(1/λ): the swarm at which half the time goes on the chain. The task then takes twice its fastest possible time, and no larger swarm can do better than halve that. |
 | | Largest task | The biggest multiple of the baseline task that an actor's effort reaches under the chosen growth law. For fleets, within a time window you set (30 days by default). |
-| | Example problem | A dotted line on the chart: the threshold of a familiar problem of the chosen type, at one token per step. Drawn with its own λ, 1 by default, because running a known method usually splits between agents more cleanly than discovering one. At 1 the line is flat: the cost is the same at any deadline. |
+| | Example problem | The familiar problem that goes with a growth law, such as sorting for n log n. Each has its own depth as a function of size. On the chart it is three dotted lines, one per size, at one token per step. Drawn with its own λ, 1 by default, because running a known method usually splits between agents more cleanly than discovering one. At 1 the line is flat: the cost is the same at any deadline. Each line turns straight up at its depth limit. |
 | | Swarm | Many AI agents working on one task in parallel. |
 | | Dwell time | How long an intrusion runs before it is detected. Used here as a stand-in for an attacker's deadline. |
 | | Estimate | A point built from a published dollar figure and time window, assuming the whole sum is spent on tokens. That is an upper bound, except for the Hobbyist: a subscription usually allows more usage than the same money buys through the API. |
@@ -106,13 +117,26 @@ quality multiplier lets you test other values, but it is a single number:
 real quality varies by task, and a weaker model may not reach a hard task at
 any budget.
 
-Task scaling and token quality are the two parts with no published figure
-behind them. "Size" has
+Task scaling, depth and token quality are the three parts with no published
+figure behind them. "Size" has
 no agreed measure for real tasks, and how an agent's token use grows with
 size is largely unmeasured. The growth laws and example problems describe
 textbook algorithms, and one token per step is a convention. Read it as a
 way to see how the shape of a problem changes the picture, not as an
 estimate for any real task. The same goes for token quality.
+
+Depth extends Ord's model and is not part of it. It keeps his λ for the work
+that splits and adds a chain that does not, which makes the effective λ fall
+as a swarm grows. His λ was measured on real runs of 1 to 16 agents, so
+whatever chain those tasks had is already inside it, and adding depth on top
+counts some of it twice. Nobody has measured the depth of a real swarm task,
+and real tasks have no single clean chain: agents can guess ahead, or try
+several next steps at once. The example problems' depths describe textbook
+algorithms at one token per step. A measured run's required effort is
+worked out at the chosen depth, the same way it follows λ and r, so the run
+always sits on its own line. If the whole task is one chain, the run's swarm
+added nothing and its effort is what one agent produced in that time, the
+same as λ = 0.
 
 ## Running it
 
@@ -120,7 +144,8 @@ The whole tool is one file, `docs/index.html`, with no dependencies. It
 makes two kinds of network request: its own tab icon (`favicon.ico` and
 `favicon.png`, which sit beside it and are optional) and the Google
 Analytics tag at the top of the file, which loads from Google on every
-visit and counts page views. `og.png` is the image shown when the link is shared; it
+visit and counts page views. Delete that tag and the page works the same,
+offline included. `og.png` is the image shown when the link is shared; it
 is a render of the chart at default settings and is not loaded by the page
 itself. Open the page in any browser.
 
