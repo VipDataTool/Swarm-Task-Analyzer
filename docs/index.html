@@ -82,7 +82,8 @@
     .app, .app.closed { grid-template-columns: minmax(0, 1fr); }
     .app { --drawer-w: min(340px, 88vw); }
     .drawer { position: fixed; z-index: 20; inset: 0 auto 0 0; height: auto; width: var(--drawer-w); box-shadow: 8px 0 30px rgba(0,0,0,0.6); transform: none; }
-    .app.ready .drawer { transition: transform 0.22s ease, visibility 0.22s; }
+    .app.ready .drawer { transition: transform 0.22s ease; }                     /* opening: visible at once, so focus can move in */
+    .app.ready.closed .drawer { transition: transform 0.22s ease, visibility 0s 0.22s; }   /* closing: hidden once it has slid out */
     .app.closed .drawer { transform: translateX(-100%); visibility: hidden; box-shadow: none; }
     .backdrop { display: block; position: fixed; z-index: 15; inset: 0; background: rgba(0,0,0,0.55); opacity: 1; }
     .app.ready .backdrop { transition: opacity 0.22s ease, visibility 0.22s; }
@@ -125,7 +126,7 @@
   td .unit.pre { margin: 0 4px 0 0; }
   .dot.mine { box-shadow: 0 0 0 2px #f4f4f4; }
   td.pick, th.pickh { text-align: center !important; width: 1%; padding-right: 12px; }
-  td.pick input[type=radio] { margin: 0; width: 16px; height: 16px; accent-color: #4589FF; cursor: pointer; }
+  td.pick input[type=radio], td.pick input[type=checkbox] { margin: 0; width: 16px; height: 16px; accent-color: #4589FF; cursor: pointer; }
   td.pick + td, th.pickh + th { text-align: left; }
   tr.sel td { background: rgba(69, 137, 255, 0.13); }
   td.span { text-align: left; color: var(--muted); font-size: 13px; }
@@ -361,7 +362,7 @@
           <span><span class="dot" style="background: #FFB000; border-radius: 0"></span>frontier lab's announced chips</span>
           <span id="legendMarks" style="display: none"><span class="sw" style="border-top: 2px dotted #a8a8a8"></span><span id="legendMarksText">example problem, at one token per step</span></span>
           <span><span class="dot mine" style="background: var(--reach); margin-left: 2px"></span>your scenario (not data)</span>
-          <span>Hover, tap or Tab to a point for details.</span>
+          <span>Hover, tap or Tab to a point for details. Untick a row's Chart box in the tables below to take it off the chart.</span>
         </div>
       </div>
     </details>
@@ -377,8 +378,8 @@
         <div class="note" style="margin: 0 0 8px">A task is a required effort E*. Each row is a completed run, which measures what that task took. The baseline task is the one actors and fleets are judged against: it is the blue line on the chart. Pick it in the Baseline column; the other tasks stay on the chart as dashed lines.</div>
         <div style="overflow-x: auto"><table>
           <thead>
-            <tr class="grp"><th colspan="6">Published figures</th><th colspan="4" class="calc0">Computed by the model at the current settings</th></tr>
-            <tr><th class="pickh" title="The baseline task: the one actors and fleets are judged against, drawn as the blue line. Exactly one, or none when E* is typed under Parameters.">Baseline</th><th style="text-align: left" title="The task, and the run that measured it">Task</th><th title="Agents in the published run">Agents</th><th title="Tokens the published run used">Tokens</th><th title="How long the published run took">Duration</th><th title="What the published run cost">Cost</th><th class="calc0" title="Required effort: what the run achieved, in the tokens a single agent would need to do the same work, at the current λ and r. For a task you add, the value you typed.">Required effort E*</th><th title="This task's required effort as a multiple of the baseline task's">× baseline</th><th title="How long one agent working alone would need: E* / r">One agent alone</th><th title="The cheapest possible cost of the task, with no deadline: E* tokens at the token price under Parameters">Cost with no deadline</th></tr>
+            <tr class="grp"><th colspan="7">Published figures</th><th colspan="4" class="calc0">Computed by the model at the current settings</th></tr>
+            <tr><th class="pickh" title="Tick to draw this row on the chart. Unticking hides its point, label and line; the row and its numbers stay.">Chart</th><th class="pickh" title="The baseline task: the one actors and fleets are judged against, drawn as the blue line. Exactly one, or none when E* is typed under Parameters.">Baseline</th><th style="text-align: left" title="The task, and the run that measured it">Task</th><th title="Agents in the published run">Agents</th><th title="Tokens the published run used">Tokens</th><th title="How long the published run took">Duration</th><th title="What the published run cost">Cost</th><th class="calc0" title="Required effort: what the run achieved, in the tokens a single agent would need to do the same work, at the current λ and r. For a task you add, the value you typed.">Required effort E*</th><th title="This task's required effort as a multiple of the baseline task's">× baseline</th><th title="How long one agent working alone would need: E* / r">One agent alone</th><th title="The cheapest possible cost of the task, with no deadline: E* tokens at the token price under Parameters">Cost with no deadline</th></tr>
           </thead>
           <tbody id="taskRows"></tbody>
         </table></div>
@@ -392,8 +393,8 @@
         <div class="note" style="margin: 0 0 8px">An actor is a capability: a published dollar figure and time window, drawn as a circle on the chart. Reach is judged against the baseline task above.</div>
         <div style="overflow-x: auto"><table>
           <thead>
-            <tr class="grp"><th colspan="3">Published figures</th><th colspan="8" class="calc0">Computed by the model at the current settings</th></tr>
-            <tr><th title="Who is spending the budget, and where the figure comes from">Actor</th><th title="The published dollar figure">Budget</th><th title="The published time window, used as the actor's deadline">Deadline</th><th class="calc0" title="Token budget B: what the dollar figure buys at the token price under Parameters.">Tokens B</th><th title="Agents the budget keeps running for the whole deadline: N = B / (rT)">Agents N</th><th title="Effort: what the swarm achieves, in the tokens a single agent would need to do the same work">Effort E</th><th title="Effort as a multiple of the effort the task requires. 1 or more means the task is within reach.">E / E*</th><th title="Cheapest budget that reaches the task by this deadline">Min. cost</th><th title="Largest task this budget and deadline can reach, as a multiple of the baseline task, under the chosen growth law">Largest task</th><th title="How long until this dollar budget reaches the task by this deadline, if the price keeps falling at the rate set under Price forecast. Counted from today's price, whatever the years-ahead slider says.">Reaches in</th><th title="Whether this budget and deadline reach the task (E at least E*)">Reach?</th></tr>
+            <tr class="grp"><th colspan="4">Published figures</th><th colspan="8" class="calc0">Computed by the model at the current settings</th></tr>
+            <tr><th class="pickh" title="Tick to draw this row on the chart. Unticking hides its point, label and line; the row and its numbers stay.">Chart</th><th title="Who is spending the budget, and where the figure comes from">Actor</th><th title="The published dollar figure">Budget</th><th title="The published time window, used as the actor's deadline">Deadline</th><th class="calc0" title="Token budget B: what the dollar figure buys at the token price under Parameters.">Tokens B</th><th title="Agents the budget keeps running for the whole deadline: N = B / (rT)">Agents N</th><th title="Effort: what the swarm achieves, in the tokens a single agent would need to do the same work">Effort E</th><th title="Effort as a multiple of the effort the task requires. 1 or more means the task is within reach.">E / E*</th><th title="Cheapest budget that reaches the task by this deadline">Min. cost</th><th title="Largest task this budget and deadline can reach, as a multiple of the baseline task, under the chosen growth law">Largest task</th><th title="How long until this dollar budget reaches the task by this deadline, if the price keeps falling at the rate set under Price forecast. Counted from today's price, whatever the years-ahead slider says.">Reaches in</th><th title="Whether this budget and deadline reach the task (E at least E*)">Reach?</th></tr>
           </thead>
           <tbody id="rows"></tbody>
         </table></div>
@@ -407,8 +408,8 @@
         <div class="note" style="margin: 0 0 8px">Yellow squares on the chart are frontier labs' announced chip counts. Orange squares are two round sizes for scale, not real fleets. Every chip is treated as the chip chosen under Parameters.</div>
         <div style="overflow-x: auto"><table>
           <thead>
-            <tr class="grp"><th colspan="2">Published figures</th><th colspan="7" class="calc0">Computed by the model at the current settings</th></tr>
-            <tr><th title="The hardware fleet, and where its chip count comes from">Fleet</th><th title="Number of chips in the fleet, as announced or estimated">Chips</th><th class="calc0" title="Purchase cost: every chip in the fleet × the price per installed chip under Parameters, including chips a power cap keeps idle">To buy</th><th title="Power the running chips draw, at the watts per chip under Parameters. Marked when the power cap limits it.">Power</th><th title="Capacity C: tokens the fleet produces per hour">Tokens / hour</th><th title="Agents the fleet runs around the clock: N = C / r">Agents N</th><th title="How long the fleet must run before its effort reaches the task">Time to reach E*</th><th title="Cost of renting the chips for that run: chips that can run × time × the rental price under Parameters">Rental cost</th><th title="Largest task the fleet can reach inside the time window set under Task scaling, as a multiple of the baseline task">Largest task in window</th></tr>
+            <tr class="grp"><th colspan="3">Published figures</th><th colspan="7" class="calc0">Computed by the model at the current settings</th></tr>
+            <tr><th class="pickh" title="Tick to draw this row on the chart. Unticking hides its point, label and line; the row and its numbers stay.">Chart</th><th title="The hardware fleet, and where its chip count comes from">Fleet</th><th title="Number of chips in the fleet, as announced or estimated">Chips</th><th class="calc0" title="Purchase cost: every chip in the fleet × the price per installed chip under Parameters, including chips a power cap keeps idle">To buy</th><th title="Power the running chips draw, at the watts per chip under Parameters. Marked when the power cap limits it.">Power</th><th title="Capacity C: tokens the fleet produces per hour">Tokens / hour</th><th title="Agents the fleet runs around the clock: N = C / r">Agents N</th><th title="How long the fleet must run before its effort reaches the task">Time to reach E*</th><th title="Cost of renting the chips for that run: chips that can run × time × the rental price under Parameters">Rental cost</th><th title="Largest task the fleet can reach inside the time window set under Task scaling, as a multiple of the baseline task">Largest task in window</th></tr>
           </thead>
           <tbody id="fleetRows"></tbody>
         </table></div>
@@ -555,7 +556,7 @@ const actors = [
 // Tasks: completed runs with published figures. Each measures what one task required, so it defines a threshold; it is not an actor.
 // The first is the default baseline task. Tasks the reader adds are appended with custom: true and a typed effort E.
 const tasks = [
-  { name: "OpenAI Navier–Stokes swarm", agents: "10,000", tokens: "300 billion", B: 3e11, T: 88, when: "88 hours", cost: "about $20M", dy: -20,
+  { name: "OpenAI Navier–Stokes swarm", tiny: "Navier–Stokes swarm", agents: "10,000", tokens: "300 billion", B: 3e11, T: 88, when: "88 hours", cost: "about $20M", dy: -20,
     note: "Published: 10,000 agents, 300 billion tokens, 88 hours, about $20M at API prices.", source: "Toby Ord, \u201cSwarm Scaling\u201d" },
   { name: "Anthropic C compiler", agents: "16", tokens: "2.14 billion", B: 2.14e9, T: 336, when: "about 2 weeks", cost: "under $20k",
     note: "Published: 16 agents, about two weeks, 2 billion input + 140 million output tokens, just under $20,000.", source: "Anthropic, \u201cBuilding a C compiler with parallel Claudes\u201d" },
@@ -568,7 +569,7 @@ function effortStr(E) { const e = Math.floor(Math.log10(E)); return (Math.floor(
 function taskE(tk, r, lambda) { return tk.custom ? tk.E : Number(effortStr(effort(tk.B, tk.T, r, lambda))); }
 
 const fleets = [
-  { name: "One 8-chip server", chips: 8 },
+  { name: "One 8-chip server", tiny: "8-chip server", chips: 8 },   // tiny: the label on a phone-width chart
   { name: "1,000 chips", chips: 1000, left: true },
   { name: "Anthropic (Rainier)", short: "Anthropic", chips: 500000, real: true, dy: 18, dx: 6,
     note: "Nearly 500,000 Trainium2 chips in AWS's Project Rainier (AWS says 'nearly half a million'). Excludes Anthropic's Google TPUs and Nvidia GPUs.", source: "AWS announcement" },
@@ -709,26 +710,30 @@ function wireInput(id, parse, apply) {
 const yoursRow = (cols, what, btnId, btnText) =>
   `<tr class="grp yours"><th colspan="${cols}"><b>Your scenarios</b><span class="badge alt">NOT DATA</span> ${what}` +
   `<button class="iconbtn addbtn" id="${btnId}" type="button">${btnText}</button></th></tr>`;
+// The Chart column: a tick box per row that puts it on the chart or takes it off. The row and its numbers stay either way.
+const showCell = (it, id) => `<td class="pick"><input type="checkbox" id="${id}" aria-label="Show ${esc(it.name)} on the chart"${it.hidden ? "" : " checked"}></td>`;
+const wireShow = (it, id) => $(id).addEventListener("change", (e) => { it.hidden = !e.target.checked; update(); });
 const calcCells = (ids, i) => ids.map((k, j) => `<td${j ? "" : ' class="calc0"'} id="${k}${i}"></td>`).join("");
 
 function buildRows(focusLast) {
   const tbody = $("rows");
   let html = "";
   const row = (a, i) => a.custom
-    ? `<tr><td class="who"><span class="dot mine" id="dot${i}"></span><input class="name" id="name${i}" type="text" aria-label="Name" value="${esc(a.name)}">` +
+    ? `<tr>${showCell(a, "showA" + i)}<td class="who"><span class="dot mine" id="dot${i}"></span><input class="name" id="name${i}" type="text" aria-label="Name" value="${esc(a.name)}">` +
       `<button class="iconbtn" id="del${i}" type="button" aria-label="Remove ${esc(a.name)}">✕</button>` +
       `<div class="srcline">Your scenario · not a published figure</div></td>` +
       `<td><span class="unit pre">$</span><input id="U${i}" type="text" aria-label="Budget in dollars" value="${a.usd}"></td>` +
       `<td><input id="T${i}" type="text" aria-label="Deadline in hours" value="${a.T}"><span class="unit">h</span></td>`
-    : `<tr title="${esc(a.note)}"><td class="who"><span class="dot" id="dot${i}"></span><span class="nm">${esc(a.name)}</span>` +
+    : `<tr title="${esc(a.note)}">${showCell(a, "showA" + i)}<td class="who"><span class="dot" id="dot${i}"></span><span class="nm">${esc(a.name)}</span>` +
       `<div class="srcline">Estimate · ${esc(a.source)}</div></td>` +
       `<td>${esc(a.cost || (a.usd < 1e6 ? "$" + a.usd.toLocaleString("en-US") : fmtUsd(a.usd)))}</td><td>${esc(a.when)}</td>`;   // as published, not reformatted
   const cells = (i) => calcCells(["B", "N", "E", "R", "M", "S", "Y", "ok"], i) + "</tr>";
   actors.forEach((a, i) => { if (!a.custom) html += row(a, i) + cells(i); });
-  html += yoursRow(11, "Try a budget and a deadline of your own.", "addActor", "+ Add an actor");
+  html += yoursRow(12, "Try a budget and a deadline of your own.", "addActor", "+ Add an actor");
   actors.forEach((a, i) => { if (a.custom) html += row(a, i) + cells(i); });
   tbody.innerHTML = html;
   actors.forEach((a, i) => {
+    wireShow(a, "showA" + i);
     if (!a.custom) return;
     wireInput("name" + i, (s) => s, (v) => { a.name = v; });
     wireInput("U" + i, parseMoney, (v) => { a.usd = v; });
@@ -748,20 +753,21 @@ function buildTaskRows(focusLast) {
   const pick = (tk, i) => `<input type="radio" name="activeTask" id="use${i}" aria-label="Make ${esc(tk.name)} the baseline task">`;
   const diamond = (cls) => `<span class="dot${cls}" style="background: ${cls ? "transparent" : REAL}; border-radius: 0; transform: rotate(45deg)"></span>`;
   const row = (tk, i) => tk.custom
-    ? `<tr id="trow${i}"><td class="pick">${pick(tk, i)}</td><td class="who">${diamond(" mine")}<input class="name" id="tname${i}" type="text" aria-label="Name" value="${esc(tk.name)}">` +
+    ? `<tr id="trow${i}">${showCell(tk, "showT" + i)}<td class="pick">${pick(tk, i)}</td><td class="who">${diamond(" mine")}<input class="name" id="tname${i}" type="text" aria-label="Name" value="${esc(tk.name)}">` +
       `<button class="iconbtn" id="tdel${i}" type="button" aria-label="Remove ${esc(tk.name)}">✕</button>` +
       `<div class="srcline">Your scenario · not a measured run</div></td>` +
       `<td class="span" colspan="4">Required effort, in single-agent tokens<input id="tEin${i}" type="text" aria-label="Required effort in tokens" value="${tk.E}"></td>`
-    : `<tr id="trow${i}" title="${esc(tk.note)}"><td class="pick">${pick(tk, i)}</td><td class="who">${diamond("")}<span class="nm">${esc(tk.name)}</span>` +
+    : `<tr id="trow${i}" title="${esc(tk.note)}">${showCell(tk, "showT" + i)}<td class="pick">${pick(tk, i)}</td><td class="who">${diamond("")}<span class="nm">${esc(tk.name)}</span>` +
       `<div class="srcline">Measured run · ${esc(tk.source)}</div></td>` +
       `<td>${tk.agents}</td><td>${tk.tokens}</td><td>${tk.when}</td><td>${tk.cost}</td>`;
   const cells = (i) => calcCells(["tE", "tX", "tO", "tC"], i) + "</tr>";
   tasks.forEach((tk, i) => { if (!tk.custom) html += row(tk, i) + cells(i); });
-  html += yoursRow(10, "Try a required effort of your own.", "addTask", "+ Add a task");
+  html += yoursRow(11, "Try a required effort of your own.", "addTask", "+ Add a task");
   tasks.forEach((tk, i) => { if (tk.custom) html += row(tk, i) + cells(i); });
   tbody.innerHTML = html;
   tasks.forEach((tk, i) => {
     $("use" + i).addEventListener("change", () => useTask(i));
+    wireShow(tk, "showT" + i);
     if (!tk.custom) return;
     wireInput("tname" + i, (s) => s, (v) => { tk.name = v; });
     wireInput("tEin" + i, parseNum, (v) => { tk.E = v; applyEstarPreset(); });
@@ -789,19 +795,20 @@ function buildFleetRows(focusLast) {
   const tbody = $("fleetRows");
   let html = "";
   const row = (f, i) => f.custom
-    ? `<tr><td class="who"><span class="dot mine" id="fdot${i}" style="border-radius: 0"></span><input class="name" id="fname${i}" type="text" aria-label="Name" value="${esc(f.name)}">` +
+    ? `<tr>${showCell(f, "showF" + i)}<td class="who"><span class="dot mine" id="fdot${i}" style="border-radius: 0"></span><input class="name" id="fname${i}" type="text" aria-label="Name" value="${esc(f.name)}">` +
       `<button class="iconbtn" id="fdel${i}" type="button" aria-label="Remove ${esc(f.name)}">✕</button>` +
       `<div class="srcline">Your scenario · not a published figure</div></td>` +
       `<td><input id="chips${i}" type="text" aria-label="Number of chips" value="${f.chips}"></td>`
-    : `<tr${f.note ? ` title="${esc(f.note + LAB_NOTE)}"` : ""}><td class="who"><span class="dot" id="fdot${i}" style="border-radius: 0"></span><span class="nm">${esc(f.name)}</span>` +
+    : `<tr${f.note ? ` title="${esc(f.note + LAB_NOTE)}"` : ""}>${showCell(f, "showF" + i)}<td class="who"><span class="dot" id="fdot${i}" style="border-radius: 0"></span><span class="nm">${esc(f.name)}</span>` +
       `<div class="srcline">${f.real ? "Announced · " + esc(f.source) : "Round size for scale, not a real fleet"}</div></td>` +
       `<td>${f.chips.toLocaleString("en-US")}</td>`;
   const cells = (i) => calcCells(["fcost", "fP", "fC", "fN", "fT", "fR", "fS"], i) + "</tr>";
   fleets.forEach((f, i) => { if (!f.custom) html += row(f, i) + cells(i); });
-  html += yoursRow(9, "Try a chip count of your own.", "addFleet", "+ Add a fleet");
+  html += yoursRow(10, "Try a chip count of your own.", "addFleet", "+ Add a fleet");
   fleets.forEach((f, i) => { if (f.custom) html += row(f, i) + cells(i); });
   tbody.innerHTML = html;
   fleets.forEach((f, i) => {
+    wireShow(f, "showF" + i);
     if (!f.custom) return;
     wireInput("fname" + i, (s) => s, (v) => { f.name = v; });
     wireInput("chips" + i, parseNum, (v) => { f.chips = v; });
@@ -870,17 +877,19 @@ function drawChart(p) {
   W = Math.max(320, Math.round(boxW || 820));
   const small = W < 560, labelPx = small ? 11 : 14;                 // phones: a taller plot and smaller labels
   H = Math.round(Math.max(small ? 400 : 300, Math.min(W * 0.64, window.innerHeight * 0.72)));
-  M = small ? { l: 50, r: 58, t: 16, b: 52 } : { l: 80, r: 80, t: 20, b: 56 };
+  M = small ? { l: 50, r: 62, t: 16, b: 52 } : { l: 80, r: 80, t: 20, b: 56 };
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   const { lambda, Estar, r } = p;
+  const off = (it) => !!it.hidden;   // a row whose Chart box is unticked in its table is not drawn
 
-  // Axis ranges (decades): cover all actors and the threshold kink, with padding.
-  const Ts = actors.map(a => a.T), Bs = actors.map(a => a.B);
-  tasks.forEach(tk => { if (tk.custom) Bs.push(tk.E); else { Ts.push(tk.T); Bs.push(tk.B); } });
+  // Axis ranges (decades): cover the shown items and the threshold kink, with padding.
+  const Ts = [], Bs = [];
+  actors.forEach(a => { if (!off(a)) { Ts.push(a.T); Bs.push(a.B); } });
+  tasks.forEach(tk => { if (off(tk)) return; if (tk.custom) Bs.push(tk.E); else { Ts.push(tk.T); Bs.push(tk.B); } });
   const fstats = fleets.map(f => fleetStats(f, p));
   // A fleet point or threshold kink far beyond any plausible horizon is left off the axes instead of stretching them.
   const onChart = (st) => Number.isFinite(st.Tstar) && st.Tstar > 0 && st.Tstar <= 1e6 && st.Bstar <= 1e18;
-  fstats.forEach(st => { if (onChart(st)) { Ts.push(st.Tstar); Bs.push(st.Bstar); } });
+  fstats.forEach((st, i) => { if (!off(fleets[i]) && onChart(st)) { Ts.push(st.Tstar); Bs.push(st.Bstar); } });
   const tKinkTrue = Estar / r, tKink = Math.min(tKinkTrue, 1e6), EsAx = Math.min(Estar, 1e18);
   let tMin = Math.floor(Math.log10(Math.min(...Ts, tKink, 1))) - 1;
   let tMax = Math.ceil(Math.log10(Math.max(...Ts, tKink, 1e4))) + 0;
@@ -922,7 +931,7 @@ function drawChart(p) {
     g.appendChild(el("text", { x: W - M.r + 9, y: y + 4, "font-size": 12, fill: "#c6c6c6" }, fmtUsd(Math.pow(10, d))));
   }
   const midY = (M.t + H - M.b) / 2;
-  g.appendChild(el("text", { x: W - 10, y: midY, "text-anchor": "middle", "font-size": 14, fill: "#e0e0e0", transform: `rotate(90 ${W - 10} ${midY})` }, `Cost at ${fmtUsd(p.price)} per million tokens` + (p.years > 0 ? `, ${fmtYears(p.years)} from now` : "")));
+  g.appendChild(el("text", { x: W - 12, y: midY, "text-anchor": "middle", "font-size": small ? 13 : 14, fill: "#e0e0e0", transform: `rotate(90 ${W - 12} ${midY})` }, `Cost at ${fmtUsd(p.price)} per million tokens` + (p.years > 0 ? `, ${fmtYears(p.years)} from now` : "")));
   svg.appendChild(g);
 
   const plot = el("g", { "clip-path": `url(#${clipId})` });
@@ -946,6 +955,7 @@ function drawChart(p) {
 
   // Hardware fleets: B = C·T, a diagonal parallel to the one-agent line.
   fleets.forEach((f, i) => {
+    if (off(f)) return;
     const C = fstats[i].C;
     plot.appendChild(el("line", { x1: px(tA), y1: py(C * tA), x2: px(tB), y2: py(C * tB), stroke: f.real ? REAL : FLEET, "stroke-width": f.real ? 1 : 1.5, opacity: f.real ? 0.45 : 0.7 }));
   });
@@ -965,7 +975,7 @@ function drawChart(p) {
 
   // Thresholds of the tasks that are not the baseline: dashed lines, so tasks can be compared on one chart.
   tasks.forEach((tk, i) => {
-    if (i === activeTask) return;
+    if (i === activeTask || off(tk)) return;
     const E = taskE(tk, r, lambda);
     if (!Number.isFinite(E)) return;
     const tp = samples.map(T => [px(T), py(Math.min(Math.max(thresholdBudget(T, r, lambda, E), bottom / 10), top * 10))]);
@@ -989,7 +999,7 @@ function drawChart(p) {
   // Name the blue line. The task behind it is already named at its own data point.
   {
     const at = pts.find(([x, y]) => x >= M.l + 12 && y >= M.t + 26 && y <= H - M.b - 8);
-    if (at) plot.appendChild(el("text", { x: at[0] + 4, y: at[1] - 9, "font-size": small ? 11 : 13, "font-weight": 600, fill: "#78A9FF", stroke: "#262626", "stroke-width": 4, "paint-order": "stroke" }, "Baseline task"));
+    if (at) plot.appendChild(el("text", { x: at[0] + 4, y: at[1] + (small ? 17 : -9), "font-size": small ? 11 : 13, "font-weight": 600, fill: "#78A9FF", stroke: "#262626", "stroke-width": 4, "paint-order": "stroke" }, "Baseline task"));
   }
 
   // Label for the shaded region
@@ -997,13 +1007,14 @@ function drawChart(p) {
 
   // Actors
   actors.forEach((a) => {
+    if (off(a)) return;
     const E = effort(a.B, a.T, r, lambda);
     const ok = E >= Estar;
     const x = px(a.T), y = py(a.B);
     const grp = el("g", {});
     grp.appendChild(el("circle", { cx: x, cy: y, r: 8, fill: ok ? "#785EF0" : "#DC267F", stroke: a.custom ? "#f4f4f4" : "#262626", "stroke-width": 2 }));   // a light ring marks a point the reader added
     const right = !a.left && x < W - M.r - 215;   // "left" keeps a label clear of a neighbor
-    const label = el("text", { x: right ? x + 13 : x - 13, y: y + 5 + (a.dy || 0), "text-anchor": right ? "start" : "end", "font-size": labelPx, "font-weight": 600, fill: "#f4f4f4", stroke: "#262626", "stroke-width": 4, "paint-order": "stroke" }, a.name);
+    const label = el("text", { "data-px": x, x: right ? x + 13 : x - 13, y: y + 5 + (a.dy || 0), "text-anchor": right ? "start" : "end", "font-size": labelPx, "font-weight": 600, fill: "#f4f4f4", stroke: "#262626", "stroke-width": 4, "paint-order": "stroke" }, a.name);
     grp.appendChild(label);
     const N = a.B / (r * a.T);
     const html =
@@ -1021,13 +1032,13 @@ function drawChart(p) {
 
   // Measured task runs: a gold diamond where the run actually sat. Its threshold passes through it.
   tasks.forEach((tk, i) => {
-    if (tk.custom) return;
+    if (tk.custom || off(tk)) return;
     const E = taskE(tk, r, lambda), N = tk.B / (r * tk.T);
     const x = px(tk.T), y = py(tk.B), k = 10;
     const grp = el("g", {});
     grp.appendChild(el("polygon", { points: `${x},${y - k} ${x + k},${y} ${x},${y + k} ${x - k},${y}`, fill: REAL, stroke: i === activeTask ? "#4589FF" : "#262626", "stroke-width": 2 }));
     const right = x < W - M.r - 215;
-    grp.appendChild(el("text", { x: right ? x + 13 : x - 13, y: y + 5 + (tk.dy || 0), "text-anchor": right ? "start" : "end", "font-size": labelPx, "font-weight": 600, fill: REAL, stroke: "#262626", "stroke-width": 4, "paint-order": "stroke" }, tk.name));
+    grp.appendChild(el("text", { "data-px": x, x: right ? x + 13 : x - 13, y: y + 5 + (tk.dy || 0), "text-anchor": right ? "start" : "end", "font-size": labelPx, "font-weight": 600, fill: REAL, stroke: "#262626", "stroke-width": 4, "paint-order": "stroke" }, small && tk.tiny || tk.name));
     const html =
       `<b>${esc(tk.name)}</b><br><span class="k">Measured task run</span><br>` +
       `Tokens used: ${fmt(tk.B)}<br>Duration: ${fmt(tk.T)} h<br>` +
@@ -1042,13 +1053,13 @@ function drawChart(p) {
   // Where each fleet's line crosses the threshold.
   fleets.forEach((f, i) => {
     const st = fstats[i];
-    if (!onChart(st)) return;
+    if (off(f) || !onChart(st)) return;
     const x = px(st.Tstar), y = py(st.Bstar);
     const grp = el("g", {});
     const col = f.real ? REAL : FLEET, dy = f.real ? (f.dy || 0) : 0, dx = f.real ? (f.dx || 0) : 0;   // offsets keep clustered lab labels apart
     grp.appendChild(el("rect", { x: x - 7, y: y - 7, width: 14, height: 14, fill: col, stroke: f.custom ? "#f4f4f4" : "#262626", "stroke-width": 2 }));
     const right = !f.real && !f.left && x < W - M.r - 200;   // lab labels sit to the left, where the chart is empty
-    grp.appendChild(el("text", { x: right ? x + 13 : x - 13 - dx, y: y + 5 + dy, "text-anchor": right ? "start" : "end", "font-size": labelPx - 1, "font-weight": 600, fill: col, stroke: "#262626", "stroke-width": 4, "paint-order": "stroke" }, `${f.short || f.name}: ${fmtDur(st.Tstar)}`));
+    grp.appendChild(el("text", { "data-px": x, x: right ? x + 13 : x - 13 - dx, y: y + 5 + dy, "text-anchor": right ? "start" : "end", "font-size": labelPx - 1, "font-weight": 600, fill: col, stroke: "#262626", "stroke-width": 4, "paint-order": "stroke" }, `${small && f.tiny || f.short || f.name}: ${fmtDur(st.Tstar)}`));
     const html =
       `<b>${esc(f.name)}</b><br><span class="k">${f.real ? "Frontier lab, announced chip count" : f.custom ? "Your scenario, not a published figure" : "Example hardware fleet"}</span><br>` +
       `Chips: ${fmt(f.chips)}` + (Number.isFinite(p.chipPrice) ? ` (${fmtUsd(f.chips * p.chipPrice)} to buy)` : "") + `<br>` +
@@ -1062,6 +1073,18 @@ function drawChart(p) {
     attachTip(grp, f.name, html);
     plot.appendChild(grp);
   });
+
+  // Keep every point label inside the plot. One that would run past an edge flips to the other side of its point; if neither side has room it slides in.
+  const lo = M.l - 2, hi = W - M.r + 2;   // a hair of slack: a label that all but fits stays where it was put
+  plot.querySelectorAll("text[data-px]").forEach((t) => {
+    const bb = t.getBBox();
+    if (!bb.width || (bb.x >= lo && bb.x + bb.width <= hi)) return;
+    const cx = Number(t.getAttribute("data-px")), toRight = bb.x < lo;
+    const fits = toRight ? cx + 13 + bb.width <= hi : cx - 13 - bb.width >= lo;
+    if (fits) { t.setAttribute("text-anchor", toRight ? "start" : "end"); t.setAttribute("x", toRight ? cx + 13 : cx - 13); }
+    else t.setAttribute("x", Number(t.getAttribute("x")) + (toRight ? lo - bb.x : hi - bb.x - bb.width));
+  });
+
 }
 
 // ---------- Update ----------
