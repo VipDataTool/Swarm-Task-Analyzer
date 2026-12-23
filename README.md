@@ -35,17 +35,30 @@ budget, a deadline, a fleet of chips, or a power supply.
   performance and 4.7× two years after it debuts.
 - **Task scaling (a what-if, off by default).** Pick how effort grows with
   task size, from logarithmic through polynomial to exponential and
-  factorial, and set a size relative to the reference task. The tables then
+  factorial, and set a size relative to the baseline task. The tables then
   show the largest task each actor or fleet can reach, and the chart draws
   familiar problems of that type as dotted reference lines, such as counting
   to a billion or guessing a 40-bit key. A million chips reach a linear task
   thousands of times bigger than eight chips do, but an exponential task
   only slightly bigger.
 
-Points on the chart are built from published figures: real swarm runs,
-actors estimated from reported budgets and time windows, and frontier labs'
-announced chip counts. Hover, tap or Tab to any point for its source. Every parameter is
-editable.
+Points on the chart are built from published figures. Hover, tap or Tab
+to any point for its source. They are data, not settings, and sit in three
+read-only tables that keep published figures and computed columns apart:
+
+- **Tasks** are what has to be done. Each row is a completed swarm run,
+  which measures the effort that task required. One is the baseline task,
+  drawn as the blue line; the others stay on the chart as dashed lines.
+- **Actors** are capabilities: a reported budget and time window. Reach is
+  judged against the baseline task.
+- **Hardware fleets** are frontier labs' announced chip counts, plus two
+  round sizes for scale.
+
+To test your own, add a row under "Your scenarios" in any table: a task (a
+required effort), an actor (a budget and a deadline) or a fleet (a chip
+count). It is plotted, marked with a light ring or a dashed white line, and
+labelled as not data. Every model parameter is editable in the Parameters
+drawer.
 
 ## Glossary
 
@@ -67,14 +80,15 @@ editable.
 | | Price trend | How many times cheaper a given level of performance gets each year. Off by default. Epoch AI measures it as the dollar cost of reaching a fixed benchmark score, so it covers cheaper tokens and models needing fewer of them together. Here it lowers the price per token of reference quality. Applies to budget actors only, not to chip rental. |
 | | Reaches in | How long until an actor's dollar budget reaches the task by its deadline, if the price keeps falling at the chosen trend. Counted from today's price. |
 | g(n) | Growth law | How required effort grows with task size n: constant, logarithmic, linear, linearithmic (n log n), quadratic, cubic, polynomial (n^k), exponential (2^n) or factorial (n!). Off by default ("No scaling"); constant means effort does not depend on size. |
-| n | Task size | Set as a multiple of the reference task, which is size 1. Required effort becomes E\* × g(n) / g(n₀). |
-| n₀ | Reference size | The size of the reference task. Not typed in: it is the n at which the growth law equals E\*, counting one token as one elementary step. About 34 for exponential growth at the default E\*. Polynomial laws do not need it. |
-| | Largest task | The biggest multiple of the reference task that an actor's effort reaches under the chosen growth law. For fleets, within a time window you set (30 days by default). |
+| n | Task size | Set as a multiple of the baseline task, which is size 1. Required effort becomes E\* × g(n) / g(n₀). |
+| n₀ | Reference size | The size of the baseline task. Not typed in: it is the n at which the growth law equals E\*, counting one token as one elementary step. About 34 for exponential growth at the default E\*. Polynomial laws do not need it. |
+| | Largest task | The biggest multiple of the baseline task that an actor's effort reaches under the chosen growth law. For fleets, within a time window you set (30 days by default). |
 | | Example problem | A dotted line on the chart: the threshold of a familiar problem of the chosen type, at one token per step. Drawn with its own λ, 1 by default, because running a known method usually splits between agents more cleanly than discovering one. At 1 the line is flat: the cost is the same at any deadline. |
 | | Swarm | Many AI agents working on one task in parallel. |
 | | Dwell time | How long an intrusion runs before it is detected. Used here as a stand-in for an attacker's deadline. |
 | | Estimate | A point built from a published dollar figure and time window, assuming the whole sum is spent on tokens. That is an upper bound, except for the Hobbyist: a subscription usually allows more usage than the same money buys through the API. |
-| | Real swarm run | A point with published token counts and duration. |
+| | Task | Something to be done, expressed as the effort it requires. A measured task is a completed run with published token counts and duration; its required effort is the run's own effort at the chosen λ and r. |
+| | Actor | Whoever brings effort to a task: a budget and a deadline. A capability, not a task. |
 
 ## Limits
 
