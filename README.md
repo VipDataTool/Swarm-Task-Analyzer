@@ -44,7 +44,9 @@ budget, a deadline, a fleet of chips, or a power supply.
 
 Points on the chart are built from published figures. Hover, tap or Tab
 to any point for its source. They are data, not settings, and sit in three
-read-only tables that keep published figures and computed columns apart:
+tables that keep published figures and computed columns apart. The figures
+are read-only; each row has a Chart tick box that takes it off the chart,
+or puts it back, without removing it from the table:
 
 - **Tasks** are what has to be done. Each row is a completed swarm run,
   which measures the effort that task required. One is the baseline task,
@@ -114,11 +116,14 @@ estimate for any real task. The same goes for token quality.
 
 ## Running it
 
-The whole tool is one file, `docs/index.html`, with no dependencies and no
-network requests beyond its own tab icon (`favicon.ico` and `favicon.png`,
-which sit beside it and are optional). `og.png` is the image shown when the
-link is shared; it is a render of the chart at default settings and is not
-loaded by the page itself. Open the page in any browser.
+The whole tool is one file, `docs/index.html`, with no dependencies. It
+makes two kinds of network request: its own tab icon (`favicon.ico` and
+`favicon.png`, which sit beside it and are optional) and the Google
+Analytics tag at the top of the file, which loads from Google on every
+visit and counts page views. Delete that tag and the page works the same,
+offline included. `og.png` is the image shown when the link is shared; it
+is a render of the chart at default settings and is not loaded by the page
+itself. Open the page in any browser.
 
 ## License
 
