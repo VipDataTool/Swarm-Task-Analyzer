@@ -115,7 +115,10 @@ estimate for any real task. The same goes for token quality.
 ## Running it
 
 The whole tool is one file, `docs/index.html`, with no dependencies and no
-network requests. Open it in any browser.
+network requests beyond its own tab icon (`favicon.ico` and `favicon.png`,
+which sit beside it and are optional). `og.png` is the image shown when the
+link is shared; it is a render of the chart at default settings and is not
+loaded by the page itself. Open the page in any browser.
 
 ## License
 
