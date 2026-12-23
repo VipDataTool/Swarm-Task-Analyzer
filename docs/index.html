@@ -13,12 +13,22 @@
   .sub { margin: 0; color: var(--muted); font-size: 14px; }
   #drawerBtn { flex: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); background: var(--panel); border: 1px solid #525252; border-radius: 4px; padding: 7px 12px; cursor: pointer; white-space: nowrap; }
   #drawerBtn:hover { background: #393939; }
-  .app { display: grid; grid-template-columns: 310px minmax(0, 1fr); align-items: start; }
-  .app.closed { grid-template-columns: minmax(0, 1fr); }
-  .app.closed .drawer, .app.closed .backdrop { display: none; }
-  .drawer { position: sticky; top: 0; height: 100vh; overflow-y: auto; background: var(--panel); border-right: 1px solid var(--line); }
+  .app { --drawer-w: 320px; display: grid; grid-template-columns: var(--drawer-w) minmax(0, 1fr); align-items: start; }
+  .app.ready { transition: grid-template-columns 0.22s ease; }
+  .app.closed { grid-template-columns: 0 minmax(0, 1fr); }
+  .drawer { position: sticky; top: 0; height: 100vh; height: 100dvh; min-width: 0; overflow: hidden auto; overscroll-behavior: contain; background: var(--panel); border-right: 1px solid var(--line); }
+  .app.closed .drawer { border-right-width: 0; }
+  .drawer-inner { width: var(--drawer-w); }
+  .drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 8px 10px 14px; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 1; background: var(--panel); }
+  .drawer-head h2 { margin: 0; font-size: 15px; font-weight: 600; }
+  .iconbtn { font: inherit; font-size: 13px; font-weight: 600; color: var(--ink); background: transparent; border: 1px solid transparent; border-radius: 4px; padding: 5px 9px; cursor: pointer; }
+  .iconbtn:hover { background: #393939; }
+  :focus-visible { outline: 2px solid #78A9FF; outline-offset: 2px; }
   .backdrop { display: none; }
-  main { min-width: 0; width: 100%; max-width: 1150px; margin: 0 auto; padding: 16px 20px 32px; }
+  main { min-width: 0; width: 100%; max-width: 1600px; margin: 0 auto; padding: 16px 20px 32px; }
+  #chartBox { width: 100%; }
+  body.noscroll { overflow: hidden; }
+  @media (prefers-reduced-motion: reduce) { .app.ready, .app.ready .drawer, .app.ready .backdrop { transition: none !important; } }
   details > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; padding: 11px 14px; font-size: 14px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); user-select: none; }
   details > summary::-webkit-details-marker { display: none; }
   details > summary::before { content: "▸"; display: inline-block; transition: transform 0.15s; }
@@ -30,10 +40,24 @@
   .sec > .body { padding: 0 14px 16px; }
   .sec > .body > label:first-child { margin-top: 0; }
   .formula code { font-size: 15px; }
+  .formula { max-width: 760px; }
+  .formula p { margin: 0 0 10px; }
+  .formula h3 { margin: 16px 0 6px; font-size: 15px; font-weight: 600; color: var(--ink); }
+  .formula ul { margin: 0; padding-left: 20px; }
+  .formula li { margin: 4px 0; }
+  .formula code { background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; white-space: nowrap; }
+  .formula .eq { margin: 6px 0 2px; }
+  .formula .eq code { display: inline-block; font-size: 16px; padding: 6px 10px; }
+  .formula .caveat { margin: 16px 0 0; padding: 8px 10px; border-left: 3px solid #FFB000; background: var(--bg); }
   @media (max-width: 900px) {
-    .app { grid-template-columns: minmax(0, 1fr); }
-    .drawer { position: fixed; z-index: 20; top: 0; left: 0; bottom: 0; height: auto; width: min(330px, 88vw); box-shadow: 8px 0 30px rgba(0,0,0,0.6); }
-    .backdrop { display: block; position: fixed; z-index: 15; inset: 0; background: rgba(0,0,0,0.55); }
+    .app, .app.closed { grid-template-columns: minmax(0, 1fr); }
+    .app { --drawer-w: min(340px, 88vw); }
+    .drawer { position: fixed; z-index: 20; inset: 0 auto 0 0; height: auto; width: var(--drawer-w); box-shadow: 8px 0 30px rgba(0,0,0,0.6); transform: none; }
+    .app.ready .drawer { transition: transform 0.22s ease, visibility 0.22s; }
+    .app.closed .drawer { transform: translateX(-100%); visibility: hidden; box-shadow: none; }
+    .backdrop { display: block; position: fixed; z-index: 15; inset: 0; background: rgba(0,0,0,0.55); opacity: 1; }
+    .app.ready .backdrop { transition: opacity 0.22s ease, visibility 0.22s; }
+    .app.closed .backdrop { opacity: 0; visibility: hidden; }
     .topbar { padding: 12px 14px; }
     .topbar h1 { font-size: 20px; }
     main { padding: 12px 12px 24px; }
@@ -52,9 +76,32 @@
   th:first-child, td:first-child { text-align: left; }
   th { font-weight: 600; color: var(--muted); font-size: 13px; }
   th[title] { cursor: help; }
-  td input[type=text] { width: 64px; text-align: right; padding: 3px 5px; }
-  td input[type=text].name { width: 165px; text-align: left; }
-  td input.bad { border-color: var(--noreach); background: #3a1d1d; }
+  input.bad { border-color: var(--noreach); background: #3a1d1d; }
+  .datahead { margin: 26px 0 10px; }
+  .datahead h2 { margin: 0 0 4px; font-size: 18px; }
+  .datahead p { margin: 0; color: var(--muted); font-size: 14px; max-width: 760px; }
+  .card.data { background: #1c1c1c; }
+  .badge { font-size: 11px; font-weight: 600; letter-spacing: 0.05em; color: #161616; background: #FFB000; border-radius: 3px; padding: 1px 6px; }
+  tr.grp th { text-align: left; text-transform: uppercase; font-size: 11px; letter-spacing: 0.05em; border-bottom: 0; padding-bottom: 0; cursor: default; }
+  .calc0 { border-left: 1px solid #525252; padding-left: 12px; }
+  td.who { padding-top: 7px; padding-bottom: 7px; }
+  td.who .nm { font-weight: 600; }
+  tr.yours th { padding-top: 14px; padding-bottom: 6px; text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 400; color: var(--muted); white-space: normal; }
+  tr.yours b { color: var(--ink); font-size: 14px; margin-right: 6px; }
+  .badge.alt { color: var(--ink); background: transparent; border: 1px solid #8d8d8d; }
+  .addbtn { margin-left: 10px; border-color: #525252; background: var(--bg); }
+  td input[type=text] { width: 96px; text-align: right; padding: 3px 6px; }
+  td input[type=text].name { width: 190px; text-align: left; font-weight: 600; }
+  td .unit { color: var(--muted); font-size: 12px; margin-left: 4px; }
+  td .unit.pre { margin: 0 4px 0 0; }
+  .dot.mine { box-shadow: 0 0 0 2px #f4f4f4; }
+  td.pick, th.pickh { text-align: center !important; width: 1%; padding-right: 12px; }
+  td.pick input[type=radio] { margin: 0; width: 16px; height: 16px; accent-color: #4589FF; cursor: pointer; }
+  td.pick + td, th.pickh + th { text-align: left; }
+  tr.sel td { background: rgba(69, 137, 255, 0.13); }
+  td.span { text-align: left; color: var(--muted); font-size: 13px; }
+  td.span input[type=text] { width: 110px; margin-left: 6px; }
+  td.who .srcline { margin: 1px 0 0 16px; font-size: 12px; color: var(--muted); }
   .yes { color: #BE95FF; font-weight: 700; }
   .no { color: #FF7EB6; font-weight: 700; }
   .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
@@ -69,7 +116,7 @@
 </head>
 <body>
 <header class="topbar">
-  <button id="drawerBtn" type="button" aria-controls="drawer" aria-expanded="true"><span aria-hidden="true">☰</span> Parameters</button>
+  <button id="drawerBtn" type="button" aria-controls="drawer" aria-expanded="true" title="Show or hide the parameters"><span aria-hidden="true">☰</span> Parameters</button>
   <div>
     <h1>Swarm Task Analyzer</h1>
     <p class="sub">Who can afford a task, given a token budget and a deadline? Based on the swarm-scaling exponent λ from Toby Ord's "Swarm Scaling".</p>
@@ -78,7 +125,12 @@
 
 <div class="app" id="app">
   <aside class="drawer" id="drawer" aria-label="Parameters">
-    <details class="sec" open>
+   <div class="drawer-inner">
+    <div class="drawer-head">
+      <h2>Parameters</h2>
+      <button class="iconbtn" id="drawerClose" type="button" aria-label="Hide parameters"><span aria-hidden="true">✕</span></button>
+    </div>
+    <details class="sec">
       <summary>Task</summary>
       <div class="body">
       <label for="task">Task preset (λ from Ord)</label>
@@ -120,7 +172,7 @@
       <div class="speedup" id="speedup"></div>
       </div>
     </details>
-    <details class="sec" open>
+    <details class="sec">
       <summary>Task scaling</summary>
       <div class="body">
       <label for="growth">How effort grows with task size n</label>
@@ -137,7 +189,7 @@
         <option value="fact">Factorial: n!</option>
       </select>
       <div class="hint" id="growthEx"></div>
-      <label for="size">Task size, as a multiple of the reference task</label>
+      <label for="size">Task size, as a multiple of the baseline task</label>
       <div class="row"><input id="size" type="range" min="-1" max="3" step="0.01" value="0"><output id="sizeOut">1×</output></div>
       <div id="polyRow"><label for="polyK">Exponent k</label><input id="polyK" type="text" value="1.5"></div>
       <label for="markLambda">λ for the example problems</label>
@@ -146,10 +198,10 @@
       <label for="fleetWin">Time window for fleets (hours)</label>
       <input id="fleetWin" type="text" value="720">
       <div class="hint" id="growthOut"></div>
-      <div class="hint">The reference task is the E* above, at size 1. A growth law gives the shape, not the amount: it scales the reference effort as the task grows or shrinks. "Size" has no agreed measure for real tasks, and how an agent's token use grows with size is largely unmeasured, so this is a what-if. The reference task's own size n₀ is not typed in: it is derived by counting one token as one elementary step, so n₀ is the n at which the growth law equals the reference effort. The polynomial types do not depend on n₀. The dotted lines on the chart are familiar problems of the chosen type, placed by the same convention: each is the threshold a task of that many steps would have. For exponential growth the base only changes n₀, not the results, so base 2 is used.</div>
+      <div class="hint">The baseline task is the E* above, at size 1. A growth law gives the shape, not the amount: it scales the reference effort as the task grows or shrinks. "Size" has no agreed measure for real tasks, and how an agent's token use grows with size is largely unmeasured, so this is a what-if. The baseline task's own size n₀ is not typed in: it is derived by counting one token as one elementary step, so n₀ is the n at which the growth law equals the reference effort. The polynomial types do not depend on n₀. The dotted lines on the chart are familiar problems of the chosen type, placed by the same convention: each is the threshold a task of that many steps would have. For exponential growth the base only changes n₀, not the results, so base 2 is used.</div>
       </div>
     </details>
-    <details class="sec" open>
+    <details class="sec">
       <summary>Token price</summary>
       <div class="body">
       <label for="price">Price: $ per million tokens</label>
@@ -163,7 +215,7 @@
 
       </div>
     </details>
-    <details class="sec" open>
+    <details class="sec">
       <summary>Price forecast</summary>
       <div class="body">
       <label for="trendPreset">How fast the price of a given performance falls</label>
@@ -181,7 +233,7 @@
       <div class="hint">Rates are from Epoch AI, "The plunging price of thought" (September 2026): the cost of reaching a fixed score on five benchmarks has fallen about 47% per quarter since 2023, which is 13× per year. It falls about 75× per year for performance that has just been reached for the first time, and 4.7× per year two years later. Epoch measures the dollar cost of the whole run, so the rate covers cheaper tokens and models needing fewer of them together. Here it is applied as a falling price per token of the reference model's quality, which makes each dollar budget buy more over time. It applies to budget actors only; chip rental prices are left as they are. Epoch cautions that the figures rest on barely three years of noisy data and are not exact, and a small error in the rate compounds quickly, so compare the three presets. A value below 1 models rising prices.</div>
       </div>
     </details>
-    <details class="sec" open>
+    <details class="sec">
       <summary>Hardware</summary>
       <div class="body">
       <label for="tps">Chip and model: tokens per second per chip</label>
@@ -220,6 +272,7 @@
 
       </div>
     </details>
+   </div>
   </aside>
   <div class="backdrop" id="backdrop"></div>
 
@@ -227,59 +280,110 @@
     <details class="card">
       <summary>How the model works</summary>
       <div class="body formula">
-    <code>N = B / (rT)</code> agents for the whole deadline give single-agent-equivalent effort
-    <code>E = (rT)<sup>1−λ</sup> · B<sup>λ</sup></code> when B ≥ rT, and <code>E = B</code> when B &lt; rT (not enough for even one agent the whole time).
-    A task needing effort E* is within reach when E ≥ E*.
-A hardware fleet producing C tokens per hour has <code>B = C · T</code>, so its agent count <code>N = C / r</code> is fixed and its effort grows in step with time.
-Power caps a fleet: with P watts available and w watts per chip, at most <code>P / w</code> chips can run, which sets a floor on the time to reach any task.
-Token quality q scales a fleet's effort: a fleet running a weaker model gains q times the effort per hour.
-Task scaling multiplies E* by g(n) / g(n₀), where g is the chosen growth law and n is the task's size; at the reference size the factor is 1.
-The dotted example problems are thresholds drawn with their own λ, set under Task scaling, so a known method that splits cleanly can sit beside a discovery task that does not.
-    <strong>Caveat:</strong> λ is assumed constant with swarm size; Ord's data only supports this from 1 to 16 agents.
-  </div>
+        <p>The model asks one question: does an actor's effort E meet the effort E* that a task requires?</p>
+
+        <h3>Effort from a budget and a deadline</h3>
+        <ul>
+          <li>A token budget B keeps <code>N = B / (rT)</code> agents running for the whole deadline T, where r is the tokens one agent produces per hour.</li>
+          <li>Those agents achieve what one agent would with this many tokens:
+            <div class="eq"><code>E = (rT)<sup>1−λ</sup> · B<sup>λ</sup></code></div></li>
+          <li>If the budget cannot keep even one agent busy the whole time (B &lt; rT), then <code>E = B</code>.</li>
+          <li>A task is within reach when <code>E ≥ E*</code>.</li>
+        </ul>
+
+        <h3>Hardware fleets</h3>
+        <ul>
+          <li>A fleet producing C tokens per hour has a budget that grows with time: <code>B = C · T</code>.</li>
+          <li>Its agent count <code>N = C / r</code> is fixed, so its effort grows in step with time.</li>
+          <li><b>Power:</b> with P watts available and w watts per chip, at most <code>P / w</code> chips can run. That sets a floor on the time to reach any task.</li>
+          <li><b>Token quality q:</b> a fleet running a weaker model gains q times the effort per hour.</li>
+        </ul>
+
+        <h3>Price forecast</h3>
+        <ul>
+          <li>If the price of a given performance falls g× per year, the price after t years is <code>p(t) = p₀ / g<sup>t</sup></code>.</li>
+          <li>Each dollar budget then buys more tokens. Chip rental prices stay as they are.</li>
+        </ul>
+
+        <h3>Task scaling</h3>
+        <ul>
+          <li>Required effort becomes <code>E* × g(n) / g(n₀)</code>, where g is the chosen growth law and n is the task's size. At the reference size the factor is 1.</li>
+          <li>The dotted example problems are thresholds drawn with their own λ, so a known method that splits cleanly can sit beside a discovery task that does not.</li>
+        </ul>
+
+        <p class="caveat"><strong>Caveat:</strong> λ is assumed constant with swarm size. Ord's data only supports this from 1 to 16 agents.</p>
+      </div>
     </details>
 
-    <details class="card" open>
+    <details class="card" id="chartCard" open>
       <summary>Chart</summary>
       <div class="body">
-        <svg id="chart" viewBox="0 0 820 520" role="img" aria-label="Affordability chart"></svg>
+        <div id="chartBox"><svg id="chart" viewBox="0 0 820 520" role="img" aria-label="Affordability chart"></svg></div>
         <div class="legend">
           <span><span class="sw" style="background: var(--shade); border: 1px solid var(--curve)"></span>Task within reach (E ≥ E*)</span>
-          <span><span class="sw" style="border-top: 3px solid var(--curve)"></span>Affordability threshold (E = E*)</span>
+          <span><span class="sw" style="border-top: 3px solid var(--curve)"></span>Baseline task: its affordability threshold (E = E*)</span>
           <span><span class="sw" style="border-top: 2px dashed #8d8d8d"></span>B = rT (exactly one agent)</span>
           <span><span class="dot" style="background: var(--reach)"></span>estimate, reaches</span>
           <span><span class="dot" style="background: var(--noreach)"></span>estimate, does not reach</span>
-          <span><span class="dot" style="background: #FFB000; border-radius: 0; transform: rotate(45deg)"></span>real swarm run (published figures)</span>
+          <span><span class="dot" style="background: #FFB000; border-radius: 0; transform: rotate(45deg)"></span>measured task run (published figures)</span>
+          <span><span class="sw" style="border-top: 2px dashed #FFB000"></span>threshold of a task that is not the baseline</span>
           <span><span class="sw" style="border-top: 2px solid #FE6100"></span>hardware fleet (B = C · T)</span>
           <span><span class="dot" style="background: #FE6100; border-radius: 0"></span>example fleet reaches the task</span>
           <span><span class="dot" style="background: #FFB000; border-radius: 0"></span>frontier lab's announced chips</span>
           <span id="legendMarks" style="display: none"><span class="sw" style="border-top: 2px dotted #a8a8a8"></span><span id="legendMarksText">example problem, at one token per step</span></span>
+          <span><span class="dot mine" style="background: var(--reach); margin-left: 2px"></span>your scenario (not data)</span>
           <span>Hover, tap or Tab to a point for details.</span>
         </div>
       </div>
     </details>
 
-    <details class="card" open>
-      <summary>Actors</summary>
+    <div class="datahead">
+      <h2>Reference data</h2>
+      <p>Published data points, not settings. The rows below are fixed: each is a figure someone reported, with its source. To explore, change the model under Parameters; the computed columns and the chart update, and the data stays put. A task is what has to be done; an actor or a fleet is who brings the effort. To test your own, add a row under Your scenarios in any table: it is plotted too, and kept apart from the data.</p>
+    </div>
+
+    <details class="card data" open>
+      <summary>Tasks <span class="badge">DATA</span></summary>
       <div class="body">
-        <div class="note" style="margin: 0 0 8px">Circles are estimates built from published dollar figures and deadlines; gold diamonds are real swarm runs. Hover a point on the chart for sources. All fields are editable.</div>
+        <div class="note" style="margin: 0 0 8px">A task is a required effort E*. Each row is a completed run, which measures what that task took. The baseline task is the one actors and fleets are judged against: it is the blue line on the chart. Pick it in the Baseline column; the other tasks stay on the chart as dashed lines.</div>
         <div style="overflow-x: auto"><table>
-          <thead><tr><th title="Who is spending the budget. Editable.">Actor</th><th title="Token budget: the total tokens the actor can pay for. Editable.">B (tokens)</th><th title="What that budget costs at the token price on the left, or the published cost for a real swarm run">Cost</th><th title="Deadline: the time the actor has, in hours. Editable.">T (hours)</th><th title="Agents the budget keeps running for the whole deadline: N = B / (rT)">Agents N</th><th title="Effort: what the swarm achieves, in the tokens a single agent would need to do the same work">Effort E</th><th title="Effort as a multiple of the effort the task requires. 1 or more means the task is within reach.">E / E*</th><th title="Cheapest budget that reaches the task by this deadline">Min. cost</th><th title="Largest task this budget and deadline can reach, as a multiple of the reference task, under the chosen growth law">Largest task</th><th title="How long until this dollar budget reaches the task by this deadline, if the price keeps falling at the rate set under Price forecast. Counted from today's price, whatever the years-ahead slider says.">Reaches in</th><th title="Whether this budget and deadline reach the task (E at least E*)">Reach?</th></tr></thead>
-          <tbody id="rows"></tbody>
+          <thead>
+            <tr class="grp"><th colspan="6">Published figures</th><th colspan="4" class="calc0">Computed by the model at the current settings</th></tr>
+            <tr><th class="pickh" title="The baseline task: the one actors and fleets are judged against, drawn as the blue line. Exactly one, or none when E* is typed under Parameters.">Baseline</th><th style="text-align: left" title="The task, and the run that measured it">Task</th><th title="Agents in the published run">Agents</th><th title="Tokens the published run used">Tokens</th><th title="How long the published run took">Duration</th><th title="What the published run cost">Cost</th><th class="calc0" title="Required effort: what the run achieved, in the tokens a single agent would need to do the same work, at the current λ and r. For a task you add, the value you typed.">Required effort E*</th><th title="This task's required effort as a multiple of the baseline task's">× baseline</th><th title="How long one agent working alone would need: E* / r">One agent alone</th><th title="The cheapest possible cost of the task, with no deadline: E* tokens at the token price under Parameters">Cost with no deadline</th></tr>
+          </thead>
+          <tbody id="taskRows"></tbody>
         </table></div>
-        <div class="note">N = B / (rT). Min. cost is the cheapest budget that reaches the task by that deadline, at the token price on the left. When N &lt; 1 the actor cannot keep one agent busy for the whole deadline, so E = B. Largest task is the biggest multiple of the reference task that the actor's effort reaches under the growth law chosen in Task scaling; it shows a dash while task scaling is off. Reaches in is the wait until a dollar budget reaches the task at the price trend chosen under Price forecast; it shows a dash while the forecast is off, and for points defined in tokens instead of dollars.</div>
+        <div class="note" id="taskNote"></div>
       </div>
     </details>
 
-    <details class="card" open>
-      <summary>Hardware fleets</summary>
+    <details class="card data" open>
+      <summary>Actors <span class="badge">DATA</span></summary>
       <div class="body">
-        <div class="note" style="margin: 0 0 8px">Orange squares are example chip counts. Yellow squares are frontier labs' announced chip counts; hover them on the chart for sources. Every chip is treated as the chip selected in the drawer. Editable.</div>
+        <div class="note" style="margin: 0 0 8px">An actor is a capability: a published dollar figure and time window, drawn as a circle on the chart. Reach is judged against the baseline task above.</div>
         <div style="overflow-x: auto"><table>
-          <thead><tr><th title="The hardware fleet. Editable.">Fleet</th><th title="Number of chips in the fleet. Editable.">Chips</th><th title="Purchase cost: every chip in the fleet × the price per installed chip on the left, including chips a power cap keeps idle">To buy</th><th title="Power the running chips draw, at the watts per chip on the left. Marked when the power cap limits it.">Power</th><th title="Capacity C: tokens the fleet produces per hour">Tokens / hour</th><th title="Agents the fleet runs around the clock: N = C / r">Agents N</th><th title="How long the fleet must run before its effort reaches the task">Time to reach E*</th><th title="Cost of renting the chips for that run: chips that can run × time × the rental price on the left">Rental cost</th><th title="Largest task the fleet can reach inside the time window set under Task scaling, as a multiple of the reference task">Largest task in window</th></tr></thead>
+          <thead>
+            <tr class="grp"><th colspan="3">Published figures</th><th colspan="8" class="calc0">Computed by the model at the current settings</th></tr>
+            <tr><th title="Who is spending the budget, and where the figure comes from">Actor</th><th title="The published dollar figure">Budget</th><th title="The published time window, used as the actor's deadline">Deadline</th><th class="calc0" title="Token budget B: what the dollar figure buys at the token price under Parameters.">Tokens B</th><th title="Agents the budget keeps running for the whole deadline: N = B / (rT)">Agents N</th><th title="Effort: what the swarm achieves, in the tokens a single agent would need to do the same work">Effort E</th><th title="Effort as a multiple of the effort the task requires. 1 or more means the task is within reach.">E / E*</th><th title="Cheapest budget that reaches the task by this deadline">Min. cost</th><th title="Largest task this budget and deadline can reach, as a multiple of the baseline task, under the chosen growth law">Largest task</th><th title="How long until this dollar budget reaches the task by this deadline, if the price keeps falling at the rate set under Price forecast. Counted from today's price, whatever the years-ahead slider says.">Reaches in</th><th title="Whether this budget and deadline reach the task (E at least E*)">Reach?</th></tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table></div>
+        <div class="note">N = B / (rT). Min. cost is the cheapest budget that reaches the task by that deadline, at the token price under Parameters. When N &lt; 1 the actor cannot keep one agent busy for the whole deadline, so E = B. Largest task shows a dash while task scaling is off. Reaches in shows a dash while the price forecast is off.</div>
+      </div>
+    </details>
+
+    <details class="card data" open>
+      <summary>Hardware fleets <span class="badge">DATA</span></summary>
+      <div class="body">
+        <div class="note" style="margin: 0 0 8px">Yellow squares on the chart are frontier labs' announced chip counts. Orange squares are two round sizes for scale, not real fleets. Every chip is treated as the chip chosen under Parameters.</div>
+        <div style="overflow-x: auto"><table>
+          <thead>
+            <tr class="grp"><th colspan="2">Published figures</th><th colspan="7" class="calc0">Computed by the model at the current settings</th></tr>
+            <tr><th title="The hardware fleet, and where its chip count comes from">Fleet</th><th title="Number of chips in the fleet, as announced or estimated">Chips</th><th class="calc0" title="Purchase cost: every chip in the fleet × the price per installed chip under Parameters, including chips a power cap keeps idle">To buy</th><th title="Power the running chips draw, at the watts per chip under Parameters. Marked when the power cap limits it.">Power</th><th title="Capacity C: tokens the fleet produces per hour">Tokens / hour</th><th title="Agents the fleet runs around the clock: N = C / r">Agents N</th><th title="How long the fleet must run before its effort reaches the task">Time to reach E*</th><th title="Cost of renting the chips for that run: chips that can run × time × the rental price under Parameters">Rental cost</th><th title="Largest task the fleet can reach inside the time window set under Task scaling, as a multiple of the baseline task">Largest task in window</th></tr>
+          </thead>
           <tbody id="fleetRows"></tbody>
         </table></div>
-        <div class="note">A fleet runs N agents around the clock. It reaches the task when q · r · T · N<sup>λ</sup> = E*, where q is the token quality set on the left (1 by default). Rental cost of run = chips × time × rental price. Under a power cap, To buy still counts every chip in the fleet, while power, capacity, time and rental cost count only the chips the cap lets run. <span id="fleetNote"></span></div>
+        <div class="note">A fleet runs N agents around the clock. It reaches the task when q · r · T · N<sup>λ</sup> = E*, where q is the token quality set under Parameters (1 by default). Rental cost of run = chips × time × rental price. Under a power cap, To buy still counts every chip in the fleet, while power, capacity, time and rental cost count only the chips the cap lets run. <span id="fleetNote"></span></div>
       </div>
     </details>
   </main>
@@ -323,7 +427,7 @@ function lgamma(x) {
   return 0.5 * Math.log(2 * Math.PI) + (x + 0.5) * Math.log(t) - t + Math.log(a);
 }
 
-// Size of the reference task under the convention that one token is one elementary step:
+// Size of the baseline task under the convention that one token is one elementary step:
 // the n at which the growth law itself equals the reference effort E. Polynomial laws need none.
 function referenceSize(type, E) {
   const solve = (f) => { let lo = 1, hi = 1e18; for (let i = 0; i < 200; i++) { const mid = Math.sqrt(lo * hi); if (f(mid) < E) lo = mid; else hi = mid; } return lo; };
@@ -335,7 +439,7 @@ function referenceSize(type, E) {
   }
 }
 
-// log10 of the factor by which required effort changes at size multiple s (s = 1 is the reference task).
+// log10 of the factor by which required effort changes at size multiple s (s = 1 is the baseline task).
 // Returned as a logarithm so exponential and factorial growth cannot overflow. g.E is the reference effort, g.n0 its derived size.
 function growthLog10(s, g) {
   const L = Math.log10, n0 = g.n0;
@@ -378,7 +482,7 @@ function fmtSize(s, g) {
 
 // A familiar problem whose classical cost follows each law. These describe textbook algorithms, not how an agent's token use grows.
 const GROWTH_EXAMPLES = {
-  none:  "Off: the task is the reference task as it is. Choose a growth law to ask how reach changes with task size.",
+  none:  "Off: the task is the baseline task as it is. Choose a growth law to ask how reach changes with task size.",
   const: "Cost does not depend on size. Example: fetching the item at a known position in a list, or checking whether a number is even by its last digit.",
   log:   "Each step halves what is left. Example: finding a name in a sorted phone book by opening it in the middle and discarding half each time (binary search). Too cheap to plot: searching a sorted list of a billion names takes about 30 steps.",
   lin:   "Every item is handled once. Example: counting to n, or finding the largest number in an unsorted list.",
@@ -409,19 +513,30 @@ function growthMarks(g) {
 // ---------- State ----------
 const UPPER = " Assumes the whole sum is spent on tokens, which is an upper bound.";
 const actors = [
-  { name: "Hobbyist", usd: 200, T: 720,
+  { name: "Hobbyist", usd: 200, T: 720, when: "1 month",
     note: "$200 is one month of a top-tier consumer AI subscription; the deadline is that month. Priced here as $200 of API tokens, which is a lower bound: a subscription usually allows more usage than the same money buys through the API.", source: "Claude Max and ChatGPT Pro list prices" },
-  { name: "Ransomware crew", usd: 59556, T: 120, left: true,
+  { name: "Ransomware crew", usd: 59556, T: 120, when: "5 days", left: true,
     note: "$59,556 was the median ransomware payment in 2025. The 5-day deadline is the median ransomware dwell time before detection (2023)." + UPPER, source: "Chainalysis 2026 Crypto Crime Report; Mandiant M-Trends 2024" },
-  { name: "All ransomware, 2025", usd: 820e6, T: 8760,
+  { name: "All ransomware, 2025", usd: 820e6, T: 8760, when: "1 year",
     note: "$820M is every on-chain ransomware payment in 2025; the deadline is one year." + UPPER, source: "Chainalysis 2026 Crypto Crime Report" },
-  { name: "State actor", usd: 2.02e9, T: 2928, left: true,
+  { name: "State actor", usd: 2.02e9, T: 2928, when: "122 days", left: true,
     note: "$2.02B is the largest state-linked crypto theft total reported for 2025. The 122-day deadline is the median dwell time of long-term espionage intrusions in 2025." + UPPER, source: "Chainalysis; Mandiant M-Trends 2026" },
-  { name: "OpenAI Navier–Stokes swarm", B: 3e11, T: 88, real: true, cost: "$20M", dy: -20,
+];
+
+// Tasks: completed runs with published figures. Each measures what one task required, so it defines a threshold; it is not an actor.
+// The first is the default baseline task. Tasks the reader adds are appended with custom: true and a typed effort E.
+const tasks = [
+  { name: "OpenAI Navier–Stokes swarm", agents: "10,000", tokens: "300 billion", B: 3e11, T: 88, when: "88 hours", cost: "about $20M", dy: -20,
     note: "Published: 10,000 agents, 300 billion tokens, 88 hours, about $20M at API prices.", source: "Toby Ord, \u201cSwarm Scaling\u201d" },
-  { name: "Anthropic C compiler", B: 2.14e9, T: 336, real: true, cost: "$20k",
+  { name: "Anthropic C compiler", agents: "16", tokens: "2.14 billion", B: 2.14e9, T: 336, when: "about 2 weeks", cost: "under $20k",
     note: "Published: 16 agents, about two weeks, 2 billion input + 140 million output tokens, just under $20,000.", source: "Anthropic, \u201cBuilding a C compiler with parallel Claudes\u201d" },
 ];
+let activeTask = 0;   // index into tasks of the one that sets E*; -1 when E* was typed under Parameters instead
+
+// A run's effort, rounded down to four figures so that the run itself still reaches the threshold it defines.
+function effortStr(E) { const e = Math.floor(Math.log10(E)); return (Math.floor(E / Math.pow(10, e - 3)) / 1000) + "e" + e; }
+// Required effort a task implies: typed for a custom task, otherwise the run's own effort at the current λ and r.
+function taskE(tk, r, lambda) { return tk.custom ? tk.E : Number(effortStr(effort(tk.B, tk.T, r, lambda))); }
 
 const fleets = [
   { name: "One 8-chip server", chips: 8 },
@@ -533,8 +648,6 @@ function refreshBudgets() {
   actors.forEach((a, i) => {
     if (a.usd === undefined) return;
     a.B = a.usd / price * 1e6;
-    const inp = $("B" + i);
-    if (inp) { inp.value = fmt(a.B); inp.classList.remove("bad"); }
   });
 }
 
@@ -553,61 +666,127 @@ function params() {
 }
 
 // ---------- Table ----------
-function buildRows() {
-  const tbody = $("rows");
-  tbody.innerHTML = "";
-  actors.forEach((a, i) => {
-    const tr = document.createElement("tr");
-    tr.innerHTML =
-      `<td><span class="dot" id="dot${i}"></span><input class="name" id="name${i}" type="text"></td>` +
-      `<td><input id="B${i}" type="text"></td>` +
-      `<td id="C${i}"></td>` +
-      `<td><input id="T${i}" type="text"></td>` +
-      `<td id="N${i}"></td><td id="E${i}"></td><td id="R${i}"></td><td id="M${i}"></td><td id="S${i}"></td><td id="Y${i}"></td><td id="ok${i}"></td>`;
-    tbody.appendChild(tr);
-    $("name" + i).value = a.name;
-    $("B" + i).value = fmt(a.B);
-    $("T" + i).value = a.T;
-    $("name" + i).addEventListener("input", (e) => { a.name = e.target.value; update(); });
-    for (const key of ["B", "T"]) {
-      $(key + i).addEventListener("input", (e) => {
-        const v = parseNum(e.target.value);
-        e.target.classList.toggle("bad", !Number.isFinite(v));
-        if (Number.isFinite(v)) {
-          a[key] = v;
-          // An edited point is no longer the published figure: drop its dollar basis, source and "real" marker.
-          if (key === "B") { delete a.usd; delete a.cost; }
-          a.edited = true; a.real = false;
-          update();
-        }
-      });
-    }
+// The tables are a dataset, not controls: published rows are fixed text and only their computed cells change.
+// Rows the reader adds sit in their own "Your scenarios" block, with inputs, and are flagged custom everywhere they appear.
+function parseMoney(s) { return parseNum(String(s).replace(/\$/g, "")); }
+function wireInput(id, parse, apply) {
+  $(id).addEventListener("input", (e) => {
+    const v = parse(e.target.value);
+    const ok = typeof v === "string" ? true : Number.isFinite(v);
+    e.target.classList.toggle("bad", !ok);
+    if (ok) { apply(v); refreshBudgets(); update(); }
   });
 }
+const yoursRow = (cols, what, btnId, btnText) =>
+  `<tr class="grp yours"><th colspan="${cols}"><b>Your scenarios</b><span class="badge alt">NOT DATA</span> ${what}` +
+  `<button class="iconbtn addbtn" id="${btnId}" type="button">${btnText}</button></th></tr>`;
+const calcCells = (ids, i) => ids.map((k, j) => `<td${j ? "" : ' class="calc0"'} id="${k}${i}"></td>`).join("");
 
-function buildFleetRows() {
-  const tbody = $("fleetRows");
-  tbody.innerHTML = "";
-  fleets.forEach((f, i) => {
-    const tr = document.createElement("tr");
-    tr.innerHTML =
-      `<td><span class="dot" id="fdot${i}" style="border-radius: 0"></span><input class="name" id="fname${i}" type="text"></td>` +
-      `<td><input id="chips${i}" type="text"></td>` +
-      `<td id="fcost${i}"></td><td id="fP${i}"></td><td id="fC${i}"></td><td id="fN${i}"></td><td id="fT${i}"></td><td id="fR${i}"></td><td id="fS${i}"></td>`;
-    tbody.appendChild(tr);
-    $("fname" + i).value = f.name;
-    $("chips" + i).value = f.chips;
-    $("fname" + i).addEventListener("input", (e) => { f.name = e.target.value; delete f.short; update(); });
-    $("chips" + i).addEventListener("input", (e) => {
-      const v = parseNum(e.target.value);
-      e.target.classList.toggle("bad", !Number.isFinite(v));
-      if (Number.isFinite(v)) { f.chips = v; f.real = false; f.edited = true; update(); }   // edited: no longer the announced count
+function buildRows(focusLast) {
+  const tbody = $("rows");
+  let html = "";
+  const row = (a, i) => a.custom
+    ? `<tr><td class="who"><span class="dot mine" id="dot${i}"></span><input class="name" id="name${i}" type="text" aria-label="Name" value="${esc(a.name)}">` +
+      `<button class="iconbtn" id="del${i}" type="button" aria-label="Remove ${esc(a.name)}">✕</button>` +
+      `<div class="srcline">Your scenario · not a published figure</div></td>` +
+      `<td><span class="unit pre">$</span><input id="U${i}" type="text" aria-label="Budget in dollars" value="${a.usd}"></td>` +
+      `<td><input id="T${i}" type="text" aria-label="Deadline in hours" value="${a.T}"><span class="unit">h</span></td>`
+    : `<tr title="${esc(a.note)}"><td class="who"><span class="dot" id="dot${i}"></span><span class="nm">${esc(a.name)}</span>` +
+      `<div class="srcline">Estimate · ${esc(a.source)}</div></td>` +
+      `<td>${esc(a.cost || (a.usd < 1e6 ? "$" + a.usd.toLocaleString("en-US") : fmtUsd(a.usd)))}</td><td>${esc(a.when)}</td>`;   // as published, not reformatted
+  const cells = (i) => calcCells(["B", "N", "E", "R", "M", "S", "Y", "ok"], i) + "</tr>";
+  actors.forEach((a, i) => { if (!a.custom) html += row(a, i) + cells(i); });
+  html += yoursRow(11, "Try a budget and a deadline of your own.", "addActor", "+ Add an actor");
+  actors.forEach((a, i) => { if (a.custom) html += row(a, i) + cells(i); });
+  tbody.innerHTML = html;
+  actors.forEach((a, i) => {
+    if (!a.custom) return;
+    wireInput("name" + i, (s) => s, (v) => { a.name = v; });
+    wireInput("U" + i, parseMoney, (v) => { a.usd = v; });
+    wireInput("T" + i, parseNum, (v) => { a.T = v; });
+    $("del" + i).addEventListener("click", () => { actors.splice(i, 1); buildRows(); update(); $("addActor").focus(); });
+  });
+  $("addActor").addEventListener("click", () => {
+    actors.push({ name: "My actor", usd: 1e6, T: 720, custom: true });
+    refreshBudgets(); buildRows(true); update();
+  });
+  if (focusLast) { const inp = $("name" + (actors.length - 1)); inp.focus(); inp.select(); }
+}
+
+function buildTaskRows(focusLast) {
+  const tbody = $("taskRows");
+  let html = "";
+  const pick = (tk, i) => `<input type="radio" name="activeTask" id="use${i}" aria-label="Make ${esc(tk.name)} the baseline task">`;
+  const diamond = (cls) => `<span class="dot${cls}" style="background: ${cls ? "transparent" : REAL}; border-radius: 0; transform: rotate(45deg)"></span>`;
+  const row = (tk, i) => tk.custom
+    ? `<tr id="trow${i}"><td class="pick">${pick(tk, i)}</td><td class="who">${diamond(" mine")}<input class="name" id="tname${i}" type="text" aria-label="Name" value="${esc(tk.name)}">` +
+      `<button class="iconbtn" id="tdel${i}" type="button" aria-label="Remove ${esc(tk.name)}">✕</button>` +
+      `<div class="srcline">Your scenario · not a measured run</div></td>` +
+      `<td class="span" colspan="4">Required effort, in single-agent tokens<input id="tEin${i}" type="text" aria-label="Required effort in tokens" value="${tk.E}"></td>`
+    : `<tr id="trow${i}" title="${esc(tk.note)}"><td class="pick">${pick(tk, i)}</td><td class="who">${diamond("")}<span class="nm">${esc(tk.name)}</span>` +
+      `<div class="srcline">Measured run · ${esc(tk.source)}</div></td>` +
+      `<td>${tk.agents}</td><td>${tk.tokens}</td><td>${tk.when}</td><td>${tk.cost}</td>`;
+  const cells = (i) => calcCells(["tE", "tX", "tO", "tC"], i) + "</tr>";
+  tasks.forEach((tk, i) => { if (!tk.custom) html += row(tk, i) + cells(i); });
+  html += yoursRow(10, "Try a required effort of your own.", "addTask", "+ Add a task");
+  tasks.forEach((tk, i) => { if (tk.custom) html += row(tk, i) + cells(i); });
+  tbody.innerHTML = html;
+  tasks.forEach((tk, i) => {
+    $("use" + i).addEventListener("change", () => useTask(i));
+    if (!tk.custom) return;
+    wireInput("tname" + i, (s) => s, (v) => { tk.name = v; });
+    wireInput("tEin" + i, parseNum, (v) => { tk.E = v; applyEstarPreset(); });
+    $("tdel" + i).addEventListener("click", () => {
+      tasks.splice(i, 1);
+      if (activeTask === i) activeTask = 0; else if (activeTask > i) activeTask -= 1;
+      $("estarPreset").value = activeTask === 0 ? "ns:" : "custom";
+      applyEstarPreset(); buildTaskRows(); update(); $("addTask").focus();
     });
   });
+  $("addTask").addEventListener("click", () => {
+    tasks.push({ name: "My task", E: 1e11, custom: true });
+    buildTaskRows(true); update();
+  });
+  if (focusLast) { const inp = $("tname" + (tasks.length - 1)); inp.focus(); inp.select(); }
+}
+// Make a task the one that actors and fleets are judged against: it sets E* under Parameters.
+function useTask(i) {
+  activeTask = i;
+  $("estarPreset").value = i === 0 ? "ns:" : "custom";
+  applyEstarPreset(); update();
+}
+
+function buildFleetRows(focusLast) {
+  const tbody = $("fleetRows");
+  let html = "";
+  const row = (f, i) => f.custom
+    ? `<tr><td class="who"><span class="dot mine" id="fdot${i}" style="border-radius: 0"></span><input class="name" id="fname${i}" type="text" aria-label="Name" value="${esc(f.name)}">` +
+      `<button class="iconbtn" id="fdel${i}" type="button" aria-label="Remove ${esc(f.name)}">✕</button>` +
+      `<div class="srcline">Your scenario · not a published figure</div></td>` +
+      `<td><input id="chips${i}" type="text" aria-label="Number of chips" value="${f.chips}"></td>`
+    : `<tr${f.note ? ` title="${esc(f.note + LAB_NOTE)}"` : ""}><td class="who"><span class="dot" id="fdot${i}" style="border-radius: 0"></span><span class="nm">${esc(f.name)}</span>` +
+      `<div class="srcline">${f.real ? "Announced · " + esc(f.source) : "Round size for scale, not a real fleet"}</div></td>` +
+      `<td>${f.chips.toLocaleString("en-US")}</td>`;
+  const cells = (i) => calcCells(["fcost", "fP", "fC", "fN", "fT", "fR", "fS"], i) + "</tr>";
+  fleets.forEach((f, i) => { if (!f.custom) html += row(f, i) + cells(i); });
+  html += yoursRow(9, "Try a chip count of your own.", "addFleet", "+ Add a fleet");
+  fleets.forEach((f, i) => { if (f.custom) html += row(f, i) + cells(i); });
+  tbody.innerHTML = html;
+  fleets.forEach((f, i) => {
+    if (!f.custom) return;
+    wireInput("fname" + i, (s) => s, (v) => { f.name = v; });
+    wireInput("chips" + i, parseNum, (v) => { f.chips = v; });
+    $("fdel" + i).addEventListener("click", () => { fleets.splice(i, 1); buildFleetRows(); update(); $("addFleet").focus(); });
+  });
+  $("addFleet").addEventListener("click", () => {
+    fleets.push({ name: "My fleet", chips: 10000, custom: true });
+    buildFleetRows(true); update();
+  });
+  if (focusLast) { const inp = $("fname" + (fleets.length - 1)); inp.focus(); inp.select(); }
 }
 
 // ---------- Chart ----------
-const W = 820, H = 520, M = { l: 80, r: 80, t: 20, b: 56 };
+let W = 820, H = 520, M = { l: 80, r: 80, t: 20, b: 56 };   // set from the container on every draw
 const svgNS = "http://www.w3.org/2000/svg";
 const REAL = "#FFB000";
 
@@ -657,10 +836,18 @@ function supText(parent, x, y, exp, anchor) {
 function drawChart(p) {
   const svg = $("chart");
   svg.innerHTML = "";
+  // Size the drawing to its container, in real pixels, so text stays the same size at any width.
+  const boxW = $("chartBox").clientWidth;
+  W = Math.max(320, Math.round(boxW || 820));
+  const small = W < 560, labelPx = small ? 11 : 14;                 // phones: a taller plot and smaller labels
+  H = Math.round(Math.max(small ? 400 : 300, Math.min(W * 0.64, window.innerHeight * 0.72)));
+  M = small ? { l: 50, r: 58, t: 16, b: 52 } : { l: 80, r: 80, t: 20, b: 56 };
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   const { lambda, Estar, r } = p;
 
   // Axis ranges (decades): cover all actors and the threshold kink, with padding.
   const Ts = actors.map(a => a.T), Bs = actors.map(a => a.B);
+  tasks.forEach(tk => { if (tk.custom) Bs.push(tk.E); else { Ts.push(tk.T); Bs.push(tk.B); } });
   const fstats = fleets.map(f => fleetStats(f, p));
   // A fleet point or threshold kink far beyond any plausible horizon is left off the axes instead of stretching them.
   const onChart = (st) => Number.isFinite(st.Tstar) && st.Tstar > 0 && st.Tstar <= 1e6 && st.Bstar <= 1e18;
@@ -747,6 +934,18 @@ function drawChart(p) {
     plot.appendChild(el("text", { x: at[0] + 4, y: at[1] - 6, "font-size": 12, "font-style": "italic", fill: "#c6c6c6", stroke: "#262626", "stroke-width": 3, "paint-order": "stroke" }, name));
   });
 
+  // Thresholds of the tasks that are not the baseline: dashed lines, so tasks can be compared on one chart.
+  tasks.forEach((tk, i) => {
+    if (i === activeTask) return;
+    const E = taskE(tk, r, lambda);
+    if (!Number.isFinite(E)) return;
+    const tp = samples.map(T => [px(T), py(Math.min(Math.max(thresholdBudget(T, r, lambda, E), bottom / 10), top * 10))]);
+    plot.appendChild(el("polyline", { points: tp.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" "), fill: "none", stroke: tk.custom ? "#f4f4f4" : REAL, "stroke-width": 1.5, "stroke-dasharray": "7 4", opacity: 0.8 }));
+    if (!tk.custom) return;   // a measured run is labelled at its diamond; a typed task has no point, so label its line
+    const at = tp.find(([x, y]) => x >= M.l + 10 && y >= M.t + 18 && y <= H - M.b - 6);
+    if (at) plot.appendChild(el("text", { x: at[0] + 4, y: at[1] - 6, "font-size": 12, "font-weight": 600, fill: "#f4f4f4", stroke: "#262626", "stroke-width": 3, "paint-order": "stroke" }, tk.name));
+  });
+
   // Curve itself (skip points where threshold is infinite)
   let d = "", pen = false;
   samples.forEach((T, i) => {
@@ -758,6 +957,12 @@ function drawChart(p) {
   });
   plot.appendChild(el("path", { d, fill: "none", stroke: "#4589FF", "stroke-width": 3 }));
 
+  // Name the blue line. The task behind it is already named at its own data point.
+  {
+    const at = pts.find(([x, y]) => x >= M.l + 12 && y >= M.t + 26 && y <= H - M.b - 8);
+    if (at) plot.appendChild(el("text", { x: at[0] + 4, y: at[1] - 9, "font-size": small ? 11 : 13, "font-weight": 600, fill: "#78A9FF", stroke: "#262626", "stroke-width": 4, "paint-order": "stroke" }, "Baseline task"));
+  }
+
   // Label for the shaded region
   plot.appendChild(el("text", { x: W - M.r - 10, y: M.t + 22, "text-anchor": "end", "font-size": 14, fill: "#4589FF", "font-weight": 600 }, "within reach"));
 
@@ -767,27 +972,41 @@ function drawChart(p) {
     const ok = E >= Estar;
     const x = px(a.T), y = py(a.B);
     const grp = el("g", {});
-    if (a.real) {
-      // Real-world example: gold diamond, so it never reads as one of the made-up actors.
-      const k = 10;
-      grp.appendChild(el("polygon", { points: `${x},${y - k} ${x + k},${y} ${x},${y + k} ${x - k},${y}`, fill: REAL, stroke: "#262626", "stroke-width": 2 }));
-    } else {
-      grp.appendChild(el("circle", { cx: x, cy: y, r: 8, fill: ok ? "#785EF0" : "#DC267F", stroke: "#262626", "stroke-width": 2 }));
-    }
+    grp.appendChild(el("circle", { cx: x, cy: y, r: 8, fill: ok ? "#785EF0" : "#DC267F", stroke: a.custom ? "#f4f4f4" : "#262626", "stroke-width": 2 }));   // a light ring marks a point the reader added
     const right = !a.left && x < W - M.r - 215;   // "left" keeps a label clear of a neighbor
-    const label = el("text", { x: right ? x + 13 : x - 13, y: y + 5 + (a.dy || 0), "text-anchor": right ? "start" : "end", "font-size": 14, "font-weight": 600, fill: a.real ? REAL : "#f4f4f4", stroke: "#262626", "stroke-width": 4, "paint-order": "stroke" }, a.name);
+    const label = el("text", { x: right ? x + 13 : x - 13, y: y + 5 + (a.dy || 0), "text-anchor": right ? "start" : "end", "font-size": labelPx, "font-weight": 600, fill: "#f4f4f4", stroke: "#262626", "stroke-width": 4, "paint-order": "stroke" }, a.name);
     grp.appendChild(label);
     const N = a.B / (r * a.T);
     const html =
       `<b>${esc(a.name)}</b><br>` +
-      `<span class="k">${a.edited ? "Edited by you; no longer the published figures" : a.real ? "Real swarm run" : a.note ? "Estimate from published figures" : "Custom actor"}</span><br>` +
+      `<span class="k">${a.note ? "Estimate from published figures" : "Your scenario, not a published figure"}</span><br>` +
       `Budget B: ${fmt(a.B)} tokens${a.usd !== undefined ? " (" + fmtUsd(a.usd) + " at " + fmtUsd(p.price) + "/M)" : ""}<br>Deadline T: ${fmt(a.T)} h<br>` +
       `Agents N = B/(rT): ${N < 1 ? fmt(N) + " (<1)" : fmt(N)}<br>` +
       `Effort E: ${fmt(E)} (${fmt(E / Estar)}× E*)<br>` +
       `Cheapest way to reach by this deadline: ${Number.isFinite(thresholdBudget(a.T, r, lambda, Estar)) ? fmtUsd(thresholdBudget(a.T, r, lambda, Estar) * p.price / 1e6) : "not possible"}<br>` +
       `<span class="${ok ? "yes" : "no"}">${ok ? "Reaches the task" : "Does not reach the task"}</span>` +
-      (a.note && !a.edited ? `<div class="src">${esc(a.note)}<br>Source: ${esc(a.source)}</div>` : "");
+      (a.note ? `<div class="src">${esc(a.note)}<br>Source: ${esc(a.source)}</div>` : "");
     attachTip(grp, a.name, html);
+    plot.appendChild(grp);
+  });
+
+  // Measured task runs: a gold diamond where the run actually sat. Its threshold passes through it.
+  tasks.forEach((tk, i) => {
+    if (tk.custom) return;
+    const E = taskE(tk, r, lambda), N = tk.B / (r * tk.T);
+    const x = px(tk.T), y = py(tk.B), k = 10;
+    const grp = el("g", {});
+    grp.appendChild(el("polygon", { points: `${x},${y - k} ${x + k},${y} ${x},${y + k} ${x - k},${y}`, fill: REAL, stroke: i === activeTask ? "#4589FF" : "#262626", "stroke-width": 2 }));
+    const right = x < W - M.r - 215;
+    grp.appendChild(el("text", { x: right ? x + 13 : x - 13, y: y + 5 + (tk.dy || 0), "text-anchor": right ? "start" : "end", "font-size": labelPx, "font-weight": 600, fill: REAL, stroke: "#262626", "stroke-width": 4, "paint-order": "stroke" }, tk.name));
+    const html =
+      `<b>${esc(tk.name)}</b><br><span class="k">Measured task run</span><br>` +
+      `Tokens used: ${fmt(tk.B)}<br>Duration: ${fmt(tk.T)} h<br>` +
+      `Agents N = B/(rT): ${N < 1 ? fmt(N) + " (<1)" : fmt(N)}<br>` +
+      `Required effort E* it implies: ${fmt(E)} (${fmt(E / Estar)}× the baseline task)<br>` +
+      (i === activeTask ? "Baseline task: the blue line is this task's threshold." : "Not the baseline: the dashed line is this task's threshold.") +
+      `<div class="src">${esc(tk.note)}<br>Source: ${esc(tk.source)}</div>`;
+    attachTip(grp, tk.name, html);
     plot.appendChild(grp);
   });
 
@@ -798,11 +1017,11 @@ function drawChart(p) {
     const x = px(st.Tstar), y = py(st.Bstar);
     const grp = el("g", {});
     const col = f.real ? REAL : FLEET, dy = f.real ? (f.dy || 0) : 0, dx = f.real ? (f.dx || 0) : 0;   // offsets keep clustered lab labels apart
-    grp.appendChild(el("rect", { x: x - 7, y: y - 7, width: 14, height: 14, fill: col, stroke: "#262626", "stroke-width": 2 }));
+    grp.appendChild(el("rect", { x: x - 7, y: y - 7, width: 14, height: 14, fill: col, stroke: f.custom ? "#f4f4f4" : "#262626", "stroke-width": 2 }));
     const right = !f.real && !f.left && x < W - M.r - 200;   // lab labels sit to the left, where the chart is empty
-    grp.appendChild(el("text", { x: right ? x + 13 : x - 13 - dx, y: y + 5 + dy, "text-anchor": right ? "start" : "end", "font-size": 13, "font-weight": 600, fill: col, stroke: "#262626", "stroke-width": 4, "paint-order": "stroke" }, `${f.short || f.name}: ${fmtDur(st.Tstar)}`));
+    grp.appendChild(el("text", { x: right ? x + 13 : x - 13 - dx, y: y + 5 + dy, "text-anchor": right ? "start" : "end", "font-size": labelPx - 1, "font-weight": 600, fill: col, stroke: "#262626", "stroke-width": 4, "paint-order": "stroke" }, `${f.short || f.name}: ${fmtDur(st.Tstar)}`));
     const html =
-      `<b>${esc(f.name)}</b><br><span class="k">${f.edited ? "Edited by you; no longer the announced count" : f.real ? "Frontier lab, announced chip count" : "Example hardware fleet"}</span><br>` +
+      `<b>${esc(f.name)}</b><br><span class="k">${f.real ? "Frontier lab, announced chip count" : f.custom ? "Your scenario, not a published figure" : "Example hardware fleet"}</span><br>` +
       `Chips: ${fmt(f.chips)}` + (Number.isFinite(p.chipPrice) ? ` (${fmtUsd(f.chips * p.chipPrice)} to buy)` : "") + `<br>` +
       `Capacity C: ${fmt(st.C)} tokens/hour<br>` +
       `Agents N = C/r: ${st.N < 1 ? fmt(st.N) + " (<1)" : fmt(st.N)}<br>` +
@@ -810,7 +1029,7 @@ function drawChart(p) {
       (Number.isFinite(st.powerMW) ? `Power draw: ${fmtPower(st.powerMW)}${st.capped ? " (capped: only " + fmt(st.chipsEff) + " chips can run)" : ""}<br>Energy for that run: ${fmt(st.energyMWh)} MWh<br>` : "") +
       (Number.isFinite(p.rent) ? `Rental cost of that run: ${fmtUsd(st.chipsEff * st.Tstar * p.rent)}<br>` : "") +
       `Tokens generated by then: ${fmt(st.Bstar)}` +
-      `<div class="src">` + (f.note && !f.edited ? `${esc(f.note + LAB_NOTE)}<br>Source: ${esc(f.source)}` : "Assumes every chip serves agents around the clock at the stated tokens per second.") + `</div>`;
+      `<div class="src">` + (f.note ? `${esc(f.note + LAB_NOTE)}<br>Source: ${esc(f.source)}` : "Assumes every chip serves agents around the clock at the stated tokens per second.") + `</div>`;
     attachTip(grp, f.name, html);
     plot.appendChild(grp);
   });
@@ -835,8 +1054,8 @@ function update() {
     gt === "const" ? "Constant: the required effort is the reference E* at every size." :
     p.gl > 290 ? "At this size the required effort is beyond any budget (more than 1e290 times the reference)." :
     `Required effort at this size: ${fmt(p.Estar)} tokens, ${fmt(Math.pow(10, p.gl))}× the reference.` +
-    (Number.isFinite(p.g.n0) ? ` Derived size of the reference task: n₀ ≈ ${fmt(p.g.n0)}.` :
-     gt === "log" ? " The reference task's derived size is too large to show (2 to the power of its effort), so a logarithmic task barely grows." : "");
+    (Number.isFinite(p.g.n0) ? ` Derived size of the baseline task: n₀ ≈ ${fmt(p.g.n0)}.` :
+     gt === "log" ? " The baseline task's derived size is too large to show (2 to the power of its effort), so a logarithmic task barely grows." : "");
   rateIn.classList.toggle("bad", !Number.isFinite(p.r));
   priceIn.classList.toggle("bad", !Number.isFinite(p.price0));
   trendIn.classList.toggle("bad", p.trendBad);
@@ -884,7 +1103,7 @@ function update() {
     const N = a.B / (p.r * a.T);
     const E = effort(a.B, a.T, p.r, p.lambda);
     const ok = E >= p.Estar;
-    $("C" + i).textContent = a.cost || fmtUsd(a.usd !== undefined ? a.usd : a.B * p.price / 1e6);
+    $("B" + i).textContent = fmt(a.B);
     $("N" + i).textContent = N < 1 ? fmt(N) + " (<1)" : fmt(N);
     $("E" + i).textContent = fmt(E);
     $("R" + i).textContent = fmt(E / p.Estar);
@@ -896,10 +1115,23 @@ function update() {
     $("Y" + i).textContent = Number.isNaN(wait) ? "—" : wait === 0 ? "now" : fmtDur(wait * 8760);
     $("ok" + i).innerHTML = ok ? '<span class="yes">reach</span>' : '<span class="no">no reach</span>';
     const dot = $("dot" + i);
-    dot.style.background = a.real ? REAL : ok ? "#785EF0" : "#DC267F";
-    dot.style.borderRadius = a.real ? "0" : "50%";
-    dot.style.transform = a.real ? "rotate(45deg)" : "none";
+    dot.style.background = ok ? "#785EF0" : "#DC267F";
   });
+
+  tasks.forEach((tk, i) => {
+    const E = taskE(tk, p.r, p.lambda);
+    $("tE" + i).textContent = fmt(E);
+    $("tX" + i).textContent = fmt(E / p.Estar) + "×";
+    $("tO" + i).textContent = fmtDur(E / p.r);
+    $("tC" + i).textContent = fmtUsd(E * p.price / 1e6);
+    $("use" + i).checked = i === activeTask;
+    $("trow" + i).classList.toggle("sel", i === activeTask);
+  });
+  $("taskNote").textContent = (activeTask < 0
+    ? "No task here is the baseline: the blue line comes from the E* typed under Parameters. Pick a row in the Baseline column to use it instead."
+    : `Baseline task: ${tasks[activeTask].name}. It sets E* under Parameters and is the blue line on the chart.`) +
+    " A measured run's required effort depends on λ and r, so it moves when they change; a task you add keeps the effort you typed. Every task is drawn with the λ under Parameters." +
+    (p.g.type !== "none" && p.size !== 1 ? ` Task scaling is on, so the blue line is the baseline task at ${fmt(p.size)}× its size.` : "");
 
   const c = speedupCost(10, p.lambda);
   $("speedup").innerHTML = p.lambda <= 0
@@ -922,6 +1154,13 @@ lambdaIn.addEventListener("input", () => {
 const estarPreset = $("estarPreset"), ratePreset = $("ratePreset");
 // Fill E* from its preset: "n:<tokens>" is a fixed value, "h:<hours>" is agent-time at the current r.
 function applyEstarPreset() {
+  const tk = tasks[activeTask];
+  if (tk && activeTask !== 0) {   // a baseline task other than the default one supplies E* directly
+    const rr = parseNum(rateIn.value);
+    if (tk.custom) estarIn.value = tk.E.toExponential().replace("+", "");   // 5e12, not 5000000000000
+    else if (Number.isFinite(rr)) estarIn.value = effortStr(effort(tk.B, tk.T, rr, Number(lambdaIn.value)));
+    return;
+  }
   const v = estarPreset.value;
   if (v === "custom") return;
   const [kind, x] = v.split(":");
@@ -930,19 +1169,17 @@ function applyEstarPreset() {
   if (kind === "ns") {
     // Effort of the published run (3e11 tokens, 88 h) at the current λ and r, rounded down so the run itself still reaches it.
     if (!Number.isFinite(r)) return;
-    const E = effort(3e11, 88, r, Number(lambdaIn.value));
-    const e = Math.floor(Math.log10(E));
-    estarIn.value = (Math.floor(E / Math.pow(10, e - 3)) / 1000) + "e" + e;
+    estarIn.value = effortStr(effort(3e11, 88, r, Number(lambdaIn.value)));
     return;
   }
   if (Number.isFinite(r)) estarIn.value = fmt(r * Number(x));
 }
-estarPreset.addEventListener("change", () => { applyEstarPreset(); update(); });
+estarPreset.addEventListener("change", () => { activeTask = estarPreset.value === "ns:" ? 0 : -1; applyEstarPreset(); update(); });   // only the first preset is a task in the table
 ratePreset.addEventListener("change", () => {
   if (ratePreset.value !== "custom") rateIn.value = ratePreset.value;
   applyEstarPreset(); update();
 });
-estarIn.addEventListener("input", () => { estarPreset.value = "custom"; update(); });
+estarIn.addEventListener("input", () => { estarPreset.value = "custom"; activeTask = -1; update(); });
 rateIn.addEventListener("input", () => { ratePreset.value = "custom"; applyEstarPreset(); update(); });
 
 pricePreset.addEventListener("change", () => {
@@ -970,20 +1207,42 @@ powerPreset.addEventListener("change", () => { if (powerPreset.value !== "custom
 powerCapIn.addEventListener("input", () => { powerPreset.value = "custom"; update(); });
 
 // ---------- Drawer ----------
-const app = $("app"), drawerBtn = $("drawerBtn");
+// Wide screens: a sidebar that collapses to nothing, so the chart takes the full width. Narrow screens: an overlay with a backdrop.
+const app = $("app"), drawer = $("drawer"), drawerBtn = $("drawerBtn");
 const narrow = window.matchMedia("(max-width: 900px)");
-function setDrawer(open) {
+const store = { get() { try { return localStorage.getItem("sta.drawer"); } catch (e) { return null; } },
+                set(v) { try { localStorage.setItem("sta.drawer", v); } catch (e) { /* storage unavailable: keep the default */ } } };
+function setDrawer(open, opts = {}) {
   app.classList.toggle("closed", !open);
   drawerBtn.setAttribute("aria-expanded", String(open));
+  drawer.inert = !open;                                             // closed: out of the tab order and hidden from assistive tech
+  document.body.classList.toggle("noscroll", open && narrow.matches);   // the overlay should not scroll the page behind it
+  if (opts.save && !narrow.matches) store.set(open ? "1" : "0");
+  if (opts.focus) (open ? drawer.querySelector("summary") : drawerBtn).focus();
 }
-drawerBtn.addEventListener("click", () => setDrawer(app.classList.contains("closed")));
+const drawerOpen = () => !app.classList.contains("closed");
+drawerBtn.addEventListener("click", () => setDrawer(!drawerOpen(), { save: true, focus: !drawerOpen() && narrow.matches }));
+$("drawerClose").addEventListener("click", () => setDrawer(false, { save: true, focus: true }));
 $("backdrop").addEventListener("click", () => setDrawer(false));
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && narrow.matches) setDrawer(false); });
-narrow.addEventListener("change", (e) => setDrawer(!e.matches));   // open on wide screens, closed on narrow ones
-setDrawer(!narrow.matches);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && narrow.matches && drawerOpen()) setDrawer(false, { focus: true }); });
+narrow.addEventListener("change", (e) => setDrawer(!e.matches && store.get() !== "0"));   // overlay starts closed; sidebar restores its last state
+setDrawer(!narrow.matches && store.get() !== "0");
+requestAnimationFrame(() => app.classList.add("ready"));            // enable transitions only after the first paint
+
+// ---------- Responsive chart ----------
+let chartW = 0, chartRaf = 0;
+new ResizeObserver(() => {
+  const w = $("chartBox").clientWidth;
+  if (!w || w === chartW) return;                                    // redraw on width changes only; the height follows from it
+  chartW = w;
+  cancelAnimationFrame(chartRaf);
+  chartRaf = requestAnimationFrame(update);
+}).observe($("chartBox"));
+window.addEventListener("resize", () => { cancelAnimationFrame(chartRaf); chartRaf = requestAnimationFrame(update); });
 
 refreshBudgets();
 applyEstarPreset();
+buildTaskRows();
 buildRows();
 buildFleetRows();
 update();
