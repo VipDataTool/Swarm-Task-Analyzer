@@ -4,8 +4,29 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Swarm Task Analyzer</title>
-<!-- Favicon: the threshold line with a task on it. Inline, so the page stays one file with no requests. -->
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23161616'/><path d='M3 9 22 20h7V3H3z' fill='%230F62FE' fill-opacity='.32'/><path d='M3 9 22 20h7' fill='none' stroke='%234589FF' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/><path d='M13 9.800l5 5-5 5-5-5z' fill='%23FFB000' stroke='%23161616' stroke-width='1.2'/></svg>">
+<meta name="description" content="Who can afford an AI-swarm capability, and by when? An interactive threat model built on the swarm-scaling exponent λ from Toby Ord's “Swarm Scaling”.">
+<meta name="theme-color" content="#161616">
+<link rel="canonical" href="https://swarm-task-analyzer.com/">
+<!-- Link previews (Open Graph, also read by X, Slack, LinkedIn, iMessage). The image must be an absolute URL. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Swarm Task Analyzer">
+<meta property="og:title" content="Swarm Task Analyzer">
+<meta property="og:description" content="Who can afford an AI-swarm capability, and by when? Plot tasks, actors and hardware fleets against a token budget and a deadline.">
+<meta property="og:url" content="https://swarm-task-analyzer.com/">
+<meta property="og:image" content="https://swarm-task-analyzer.com/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Log-log chart of token budget against deadline. A blue baseline-task line separates actors that reach the task, such as a state actor, from those that do not, such as a hobbyist.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Swarm Task Analyzer">
+<meta name="twitter:description" content="Who can afford an AI-swarm capability, and by when?">
+<meta name="twitter:image" content="https://swarm-task-analyzer.com/og.png">
+<meta name="twitter:image:alt" content="Log-log chart of token budget against deadline, with a baseline-task line, actors and hardware fleets.">
+<!-- Favicon: the baseline line with a task on it. Real files, because some browsers ignore inline (data:) icons. -->
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="128x128" href="favicon.png">
+<link rel="apple-touch-icon" href="favicon.png">
 <style>
   :root { color-scheme: dark; --reach: #785EF0; --noreach: #DC267F; --curve: #4589FF; --shade: rgba(15, 98, 254, 0.18); --ink: #f4f4f4; --muted: #c6c6c6; --line: #393939; --bg: #161616; --panel: #262626; --grid: #393939; }
   * { box-sizing: border-box; }
@@ -543,9 +564,9 @@ function taskE(tk, r, lambda) { return tk.custom ? tk.E : Number(effortStr(effor
 const fleets = [
   { name: "One 8-chip server", chips: 8 },
   { name: "1,000 chips", chips: 1000, left: true },
-  { name: "Anthropic (Rainier)", short: "Anthropic", chips: 500000, real: true, dy: 18, dx: 30,
+  { name: "Anthropic (Rainier)", short: "Anthropic", chips: 500000, real: true, dy: 18, dx: 6,
     note: "Nearly 500,000 Trainium2 chips in AWS's Project Rainier (AWS says 'nearly half a million'). Excludes Anthropic's Google TPUs and Nvidia GPUs.", source: "AWS announcement" },
-  { name: "xAI (Colossus)", short: "xAI", chips: 780000, real: true, dy: 0, dx: 16,
+  { name: "xAI (Colossus)", short: "xAI", chips: 780000, real: true, dy: 0, dx: 4,
     note: "About 780,000 GPUs: 230,000 in Colossus 1 and 550,000 in Colossus 2, per Elon Musk's public statements. Not audited.", source: "Musk statements, reported by Tom's Hardware and TweakTown" },
   { name: "OpenAI (Abilene)", short: "OpenAI", chips: 1019000, real: true, dy: -18, dx: 0,
     note: "About 1,019,000 H100-equivalents at the Abilene site alone, per an estimate updated 1 November 2026. One site, not OpenAI's whole fleet.", source: "Epoch AI data center directory" },
