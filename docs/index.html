@@ -97,6 +97,9 @@
   .row { display: flex; gap: 8px; align-items: center; }
   .row output { min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
   .hint { font-size: 13px; color: var(--muted); margin-top: 3px; }
+  .kv { margin-top: 8px; }
+  .kv > div { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; border-top: 1px solid var(--line); }
+  .kv b { color: var(--ink); font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
   .speedup { margin-top: 14px; padding: 10px; background: #001D6C; border-radius: 4px; font-size: 14px; }
   svg { width: 100%; height: auto; display: block; background: var(--panel); }
   svg text { font-family: inherit; }
@@ -227,7 +230,25 @@
       <label for="fleetWin">Time window for fleets (hours)</label>
       <input id="fleetWin" type="text" value="720">
       <div class="hint" id="growthOut"></div>
-      <div class="hint">The baseline task is the E* above, at size 1. A growth law gives the shape, not the amount: it scales the reference effort as the task grows or shrinks. "Size" has no agreed measure for real tasks, and how an agent's token use grows with size is largely unmeasured, so this is a what-if. The baseline task's own size n₀ is not typed in: it is derived by counting one token as one elementary step, so n₀ is the n at which the growth law equals the reference effort. The polynomial types do not depend on n₀. The dotted lines on the chart are familiar problems of the chosen type, placed by the same convention: each is the threshold a task of that many steps would have. For exponential growth the base only changes n₀, not the results, so base 2 is used.</div>
+      <div class="hint">The baseline task is the E* above, at size 1. A growth law gives the shape, not the amount: it scales the reference effort as the task grows or shrinks. "Size" has no agreed measure for real tasks, and how an agent's token use grows with size is largely unmeasured, so this is a what-if. The baseline task's own size n₀ is not typed in: it is derived by counting one token as one elementary step, so n₀ is the n at which the growth law equals the reference effort. The polynomial types do not depend on n₀. The dotted lines on the chart are the example problem at three sizes, placed by the same convention. Each is drawn with the λ for the example problems above, and turns straight up at its own depth limit. Picking a growth law sets Depth below to that problem's depth. For exponential growth the base only changes n₀, not the results, so base 2 is used.</div>
+      </div>
+    </details>
+    <details class="sec">
+      <summary>Depth</summary>
+      <div class="body">
+      <label for="depthPreset">Work that must be done in sequence</label>
+      <select id="depthPreset">
+        <option value="">No depth limit (default)</option>
+        <option value="match" id="depthMatch" disabled>Example problem's depth</option>
+        <option value="h:1">One agent-hour (1 h × r)</option>
+        <option value="h:24">One agent-day (24 h × r)</option>
+        <option value="h:168">One agent-week (168 h × r)</option>
+        <option value="custom">Custom</option>
+      </select>
+      <input id="depth" type="text" value="" placeholder="no limit (tokens)" style="margin-top: 6px">
+      <div class="hint" id="depthEx"></div>
+      <div class="hint kv" id="depthOut"></div>
+      <div class="hint">One agent has to work through the depth, so no budget finishes sooner than depth ÷ r. A what-if: no depth has been measured for a real swarm task.</div>
       </div>
     </details>
     <details class="sec">
@@ -337,7 +358,16 @@
         <h3>Task scaling</h3>
         <ul>
           <li>Required effort becomes <code>E* × g(n) / g(n₀)</code>, where g is the chosen growth law and n is the task's size. At the reference size the factor is 1.</li>
-          <li>The dotted example problems are thresholds drawn with their own λ, so a known method that splits cleanly can sit beside a discovery task that does not.</li>
+          <li>Each growth law comes with an example problem that has its own depth. The dotted lines are that problem at three sizes, drawn with their own λ down to that depth, so a known method that splits cleanly can sit beside a discovery task that does not.</li>
+        </ul>
+
+        <h3>Depth</h3>
+        <ul>
+          <li>Depth D is the part of the work that must be done in sequence. One agent works through it, and the swarm speeds up only the rest:
+            <div class="eq"><code>T = D / r + (E* − D) / (r · N<sup>λ</sup>)</code></div></li>
+          <li>Seen as effort: <code>E = D + (rT − D) · N<sup>λ</sup></code>. With D = 0 this is the formula above.</li>
+          <li>No budget reaches the task in <code>T<sub>min</sub> = D / r</code> or less, and the cost climbs without limit as the deadline nears it.</li>
+          <li>Each extra agent helps less as the swarm grows. At <code>((E* − D) / D)<sup>1/λ</sup></code> agents, half the time goes on the chain.</li>
         </ul>
 
         <p class="caveat"><strong>Caveat:</strong> λ is assumed constant with swarm size. Ord's data only supports this from 1 to 16 agents.</p>
@@ -360,6 +390,7 @@
           <span><span class="dot" style="background: #FE6100; border-radius: 0"></span>example fleet reaches the task</span>
           <span><span class="dot" style="background: #FFB000; border-radius: 0"></span>frontier lab's announced chips</span>
           <span id="legendMarks" style="display: none"><span class="sw" style="border-top: 2px dotted #a8a8a8"></span><span id="legendMarksText">example problem, at one token per step</span></span>
+          <span id="legendDepth" style="display: none"><span class="sw" style="border-left: 2px dotted var(--curve); width: 8px; height: 12px"></span>depth limit: the threshold climbs toward it and never crosses</span>
           <span><span class="dot mine" style="background: var(--reach); margin-left: 2px"></span>your scenario (not data)</span>
           <span>Hover, tap or Tab to a point for details. Untick a row's Chart box in the tables below to take it off the chart.</span>
         </div>
@@ -377,8 +408,8 @@
         <div class="note" style="margin: 0 0 8px">A task is a required effort E*. Each row is a completed run, which measures what that task took. The baseline task is the one actors and fleets are judged against: it is the blue line on the chart. Pick it in the Baseline column; the other tasks stay on the chart as dashed lines.</div>
         <div style="overflow-x: auto"><table>
           <thead>
-            <tr class="grp"><th colspan="7">Published figures</th><th colspan="4" class="calc0">Computed by the model at the current settings</th></tr>
-            <tr><th class="pickh" title="Tick to draw this row on the chart. Unticking hides its point, label and line; the row and its numbers stay.">Chart</th><th class="pickh" title="The baseline task: the one actors and fleets are judged against, drawn as the blue line. Exactly one, or none when E* is typed under Parameters.">Baseline</th><th style="text-align: left" title="The task, and the run that measured it">Task</th><th title="Agents in the published run">Agents</th><th title="Tokens the published run used">Tokens</th><th title="How long the published run took">Duration</th><th title="What the published run cost">Cost</th><th class="calc0" title="Required effort: what the run achieved, in the tokens a single agent would need to do the same work, at the current λ and r. For a task you add, the value you typed.">Required effort E*</th><th title="This task's required effort as a multiple of the baseline task's">× baseline</th><th title="How long one agent working alone would need: E* / r">One agent alone</th><th title="The cheapest possible cost of the task, with no deadline: E* tokens at the token price under Parameters">Cost with no deadline</th></tr>
+            <tr class="grp"><th colspan="7">Published figures</th><th colspan="6" class="calc0">Computed by the model at the current settings</th></tr>
+            <tr><th class="pickh" title="Tick to draw this row on the chart. Unticking hides its point, label and line; the row and its numbers stay.">Chart</th><th class="pickh" title="The baseline task: the one actors and fleets are judged against, drawn as the blue line. Exactly one, or none when E* is typed under Parameters.">Baseline</th><th style="text-align: left" title="The task, and the run that measured it">Task</th><th title="Agents in the published run">Agents</th><th title="Tokens the published run used">Tokens</th><th title="How long the published run took">Duration</th><th title="What the published run cost">Cost</th><th class="calc0" title="Required effort: what the run achieved, in the tokens a single agent would need to do the same work, at the current λ and r. For a task you add, the value you typed.">Required effort E*</th><th title="This task's required effort as a multiple of the baseline task's">× baseline</th><th title="How long one agent working alone would need: E* / r">One agent alone</th><th title="The cheapest possible cost of the task, with no deadline: E* tokens at the token price under Parameters">Cost with no deadline</th><th title="The time no budget can beat: this task's depth D / r, at the depth set under Parameters. The cost climbs without limit as the deadline nears it. A dash while depth is off.">Fastest possible</th><th title="The swarm at which half the time goes on the sequential chain: ((E* − D) / D)^(1/λ) agents. The task then takes twice its fastest possible time, and no larger swarm can do better than halve that. A dash while depth is off.">Useful agents</th></tr>
           </thead>
           <tbody id="taskRows"></tbody>
         </table></div>
@@ -397,7 +428,7 @@
           </thead>
           <tbody id="rows"></tbody>
         </table></div>
-        <div class="note">N = B / (rT). Min. cost is the cheapest budget that reaches the task by that deadline, at the token price under Parameters. When N &lt; 1 the actor cannot keep one agent busy for the whole deadline, so E = B. Largest task shows a dash while task scaling is off. Reaches in shows a dash while the price forecast is off.</div>
+        <div class="note">N = B / (rT). Min. cost is the cheapest budget that reaches the task by that deadline, at the token price under Parameters. When N &lt; 1 the actor cannot keep one agent busy for the whole deadline, so E = B. Largest task shows a dash while task scaling is off. Reaches in shows a dash while the price forecast is off. With a depth set under Parameters, Effort E counts the swarm's gain only on the part of the task that splits, and Reach shows "depth limit" for an actor who would reach the task with no depth.</div>
       </div>
     </details>
 
@@ -412,7 +443,7 @@
           </thead>
           <tbody id="fleetRows"></tbody>
         </table></div>
-        <div class="note">A fleet runs N agents around the clock. It reaches the task when q · r · T · N<sup>λ</sup> = E*, where q is the token quality set under Parameters (1 by default). Rental cost of run = chips × time × rental price. Under a power cap, To buy still counts every chip in the fleet, while power, capacity, time and rental cost count only the chips the cap lets run. <span id="fleetNote"></span></div>
+        <div class="note">A fleet runs N agents around the clock. It reaches the task when q · r · T · N<sup>λ</sup> = E*, where q is the token quality set under Parameters (1 by default); with a depth D set, when D + (q · rT − D) · N<sup>λ</sup> = E*. Rental cost of run = chips × time × rental price. Under a power cap, To buy still counts every chip in the fleet, while power, capacity, time and rental cost count only the chips the cap lets run. <span id="fleetNote"></span></div>
       </div>
     </details>
   </main>
@@ -424,25 +455,71 @@
 
 // ---------- Model ----------
 // Single-agent-equivalent effort for budget B (tokens), deadline T (hours), rate r (tokens/agent/hour).
-function effort(B, T, r, lambda) {
+// D is the depth of the task being attempted: tokens that must be produced in sequence. One agent's time covers the
+// chain first, and only what is left of it is multiplied by the swarm: E = D + (rT − D) · N^λ.
+function effort(B, T, r, lambda, D = 0) {
   const oneAgent = r * T;               // tokens one agent produces over the deadline
   if (B < oneAgent) return B;           // can't afford even one agent full-time
-  return Math.pow(oneAgent, 1 - lambda) * Math.pow(B, lambda);
+  if (!(D > 0)) return Math.pow(oneAgent, 1 - lambda) * Math.pow(B, lambda);
+  if (D >= oneAgent) return oneAgent;   // the deadline is too short for the chain: the swarm adds nothing
+  return D + (oneAgent - D) * Math.pow(B / oneAgent, lambda);
 }
 
 // Smallest budget that reaches E* for a given deadline T. Infinity if unreachable.
-function thresholdBudget(T, r, lambda, Estar) {
+function thresholdBudget(T, r, lambda, Estar, D = 0) {
   const oneAgent = r * T;
   if (oneAgent >= Estar) return Estar;  // a single agent (or less) suffices: E = B
-  if (lambda <= 0) return Infinity;     // extra agents add nothing
+  if (lambda <= 0 || oneAgent <= D) return Infinity;   // extra agents add nothing, or the chain alone outlasts the deadline
   // (rT)^(1-λ) · B^λ = E*  =>  B = E*^(1/λ) · (rT)^(-(1-λ)/λ)
-  return Math.pow(Estar, 1 / lambda) * Math.pow(oneAgent, -(1 - lambda) / lambda);
+  if (!(D > 0)) return Math.pow(Estar, 1 / lambda) * Math.pow(oneAgent, -(1 - lambda) / lambda);
+  // D + (rT − D) · N^λ = E*  =>  N = ((E* − D) / (rT − D))^(1/λ), and B = N · rT. It grows without limit as rT nears D.
+  return oneAgent * Math.pow((Estar - D) / (oneAgent - D), 1 / lambda);
 }
 
 // Compute multiplier for a k-fold speedup (deadline divided by k): k^((1-λ)/λ).
 function speedupCost(k, lambda) {
   return lambda <= 0 ? Infinity : Math.pow(k, (1 - lambda) / lambda);
 }
+
+// ---------- Depth ----------
+// Depth: the tokens of a task that must be produced one after another. dp.kind is "off", "fn" with dp.f giving the
+// depth of a task of a given effort, or "fixed" with dp.D tokens. Never more than the effort itself.
+function depthFor(E, dp) {
+  let D;
+  switch (dp.kind) {
+    case "fn":    D = dp.f(E); break;
+    case "fixed": D = dp.D; break;
+    default:      return 0;
+  }
+  return Math.min(D, E);
+}
+
+// Largest required effort a swarm can finish when the task's depth may depend on its effort. x is one agent's output over
+// the time available and k = N^λ ≥ 1 the swarm's speed-up on the part that splits: the E at which depth + (E − depth) / k = x.
+// The left side rises with E, so bisect between one agent's worth and the answer with no depth.
+function effortWithDepth(x, k, dp) {
+  if (dp.kind === "off" || !(k > 1)) return x * Math.max(k, 1);
+  let lo = x, hi = x * k;
+  for (let i = 0; i < 100; i++) {
+    const mid = Math.sqrt(lo * hi);
+    if (mid + depthFor(mid, dp) * (k - 1) <= x * k) lo = mid; else hi = mid;
+  }
+  return lo;
+}
+
+// Swarm size at which half of the finishing time goes on the chain. The task then takes twice its fastest possible time,
+// and no swarm, however large, can do better than halve that.
+function usefulAgents(E, D, lambda) {
+  return lambda <= 0 || 2 * D >= E ? 1 : Math.pow((E - D) / D, 1 / lambda);
+}
+
+const DEPTH_EXAMPLES = {
+  "":      "Off: a large enough budget meets any deadline.",
+  "h:1":   "A chain one agent needs an hour for, such as a long build-and-test cycle. A fixed amount: it does not grow with task size.",
+  "h:24":  "A chain one agent needs a day for, such as experiments where each result decides the next. A fixed amount: it does not grow with task size.",
+  "h:168": "A chain one agent needs a week for, such as a design where each stage rests on the last. A fixed amount: it does not grow with task size.",
+  custom:  "Tokens that must be produced one after another. A fixed amount: it does not grow with task size.",
+};
 
 // ---------- Task scaling ----------
 // log Γ(x), Lanczos approximation; used for factorial growth at non-integer sizes.
@@ -509,34 +586,72 @@ function fmtSize(s, g) {
   return fmt(s) + "×";
 }
 
-// A familiar problem whose classical cost follows each law. These describe textbook algorithms, not how an agent's token use grows.
-const GROWTH_EXAMPLES = {
-  none:  "Off: the task is the baseline task as it is. Choose a growth law to ask how reach changes with task size.",
-  const: "Cost does not depend on size. Example: fetching the item at a known position in a list, or checking whether a number is even by its last digit.",
-  log:   "Each step halves what is left. Example: finding a name in a sorted phone book by opening it in the middle and discarding half each time (binary search). Too cheap to plot: searching a sorted list of a billion names takes about 30 steps.",
-  lin:   "Every item is handled once. Example: counting to n, or finding the largest number in an unsorted list.",
-  nlogn: "Example: sorting a list of n items with an efficient method such as merge sort.",
-  quad:  "Every pair is handled. Example: checking a list for duplicates by comparing each item with every other, or multiplying two n-digit numbers by hand.",
-  cubic: "Example: multiplying two n × n matrices the schoolbook way. Fully resolving a turbulent flow also grows roughly with the cube of its Reynolds number.",
-  poly:  "Cost grows as a fixed power of size. Example: checking every group of k items out of n, which grows roughly as n^k; faster matrix multiplication grows as about n^2.8.",
-  exp:   "Each extra unit of size doubles the work. Example: trying every subset of n items to find one that adds up to a target, or guessing an n-bit key.",
-  fact:  "Every ordering is tried. Example: finding the shortest route through n cities by checking every possible order (brute-force travelling salesman).",
-};
-
-// Familiar problems drawn on the chart as reference thresholds: [label, steps]. One step is counted as one token,
-// the same convention that derives n₀, so each sits where a task of that effort would.
-function growthMarks(g) {
-  const lg2 = Math.log2, f = (n) => Math.exp(lgamma(n + 1));
-  switch (g.type) {
-    case "lin":   return [["count to a million", 1e6], ["count to a billion", 1e9], ["count to a trillion", 1e12]];
-    case "nlogn": return [["sort a million items", 1e6 * lg2(1e6)], ["sort a billion items", 1e9 * lg2(1e9)], ["sort a trillion items", 1e12 * lg2(1e12)]];
-    case "quad":  return [["compare every pair of 10,000 items", 1e8], ["every pair of 100,000 items", 1e10], ["every pair of a million items", 1e12]];
-    case "cubic": return [["multiply two 100 × 100 matrices", 1e6], ["two 1,000 × 1,000 matrices", 1e9], ["two 10,000 × 10,000 matrices", 1e12]];
-    case "poly":  return Number.isFinite(g.k) ? [[`1,000 items at n^${g.k}`, Math.pow(1e3, g.k)], [`10,000 items at n^${g.k}`, Math.pow(1e4, g.k)], [`100,000 items at n^${g.k}`, Math.pow(1e5, g.k)]] : [];
-    case "exp":   return [["guess a 20-bit key", Math.pow(2, 20)], ["guess a 30-bit key", Math.pow(2, 30)], ["guess a 40-bit key", Math.pow(2, 40)]];
-    case "fact":  return [["best route through 10 cities", f(10)], ["through 12 cities", f(12)], ["through 15 cities", f(15)]];
-    default:      return [];   // constant and logarithmic problems cost too few steps to appear on these axes
+// Size n of a textbook problem that takes E steps under a growth law, at one token per step.
+function sizeOf(type, E, k) {
+  switch (type) {
+    case "lin":   return E;
+    case "nlogn": case "fact": return referenceSize(type, E);
+    case "quad":  return Math.sqrt(E);
+    case "cubic": return Math.cbrt(E);
+    case "poly":  return Math.pow(E, 1 / k);
+    case "exp":   return Math.log2(E);
+    default:      return NaN;
   }
+}
+
+// Familiar problems whose classical cost follows each law. Each has its own depth: the steps that must happen one after
+// another however many agents share the work. `all` marks a problem that is one chain from end to end; otherwise `d` gives the
+// depth in steps from the size n. `marks` are three sizes drawn on the chart as [label, steps]. One step is counted as one
+// token, the same convention that derives n₀. These describe textbook algorithms, not how an agent's token use grows.
+const lg2 = Math.log2, factorial = (n) => Math.exp(lgamma(n + 1));
+const PROBLEMS = {
+  const: [{ id: "lookup", name: "Fetching one item", all: true, dl: "1 step",
+    text: "Cost does not depend on size. Example: fetching the item at a known position in a list, or checking whether a number is even by its last digit.",
+    why: "a single step, so there is nothing to share out." }],
+  log: [{ id: "bsearch", name: "Binary search", all: true, dl: "log n",
+    text: "Each step halves what is left. Example: finding a name in a sorted phone book by opening it in the middle and discarding half each time (binary search). Too cheap to plot: searching a sorted list of a billion names takes about 30 steps.",
+    why: "each step needs the answer to the one before, so only one agent can work at a time." }],
+  lin: [{ id: "max", name: "Largest item in a list", d: (n) => lg2(n), dl: "log n",
+    text: "Every item is handled once. Example: counting to n, or finding the largest number in an unsorted list.",
+    why: "agents split the list, then compare their winners in about log n rounds.",
+    marks: () => [["count to a million", 1e6], ["count to a billion", 1e9], ["count to a trillion", 1e12]] }],
+  nlogn: [{ id: "sort", name: "Sorting", d: (n) => lg2(n) * lg2(n), dl: "(log n)²",
+    text: "Example: sorting a list of n items with an efficient method such as merge sort.",
+    why: "halves are sorted side by side, and only the merging waits.",
+    marks: () => [["sort a million items", 1e6 * lg2(1e6)], ["sort a billion items", 1e9 * lg2(1e9)], ["sort a trillion items", 1e12 * lg2(1e12)]] }],
+  quad: [{ id: "pairs", name: "Every pair of items", d: (n) => lg2(n), dl: "log n",
+    text: "Every pair is handled. Example: checking a list for duplicates by comparing each item with every other, or multiplying two n-digit numbers by hand.",
+    why: "no pair waits on another; only gathering the results takes turns.",
+    marks: () => [["compare every pair of 10,000 items", 1e8], ["every pair of 100,000 items", 1e10], ["every pair of a million items", 1e12]] }],
+  cubic: [{ id: "matmul", name: "Matrix multiplication", d: (n) => lg2(n), dl: "log n",
+    text: "Example: multiplying two n × n matrices the schoolbook way. Fully resolving a turbulent flow also grows roughly with the cube of its Reynolds number.",
+    why: "every entry can be worked out on its own; only the adding up takes turns.",
+    marks: () => [["multiply two 100 × 100 matrices", 1e6], ["two 1,000 × 1,000 matrices", 1e9], ["two 10,000 × 10,000 matrices", 1e12]] }],
+  poly: [{ id: "groups", name: "Every group of k items", d: (n) => lg2(n), dl: "log n",
+    text: "Cost grows as a fixed power of size. Example: checking every group of k items out of n, which grows roughly as n^k; faster matrix multiplication grows as about n^2.8.",
+    why: "no group waits on another; only gathering the results takes turns.",
+    marks: (g) => Number.isFinite(g.k) ? [[`1,000 items at n^${g.k}`, Math.pow(1e3, g.k)], [`10,000 items at n^${g.k}`, Math.pow(1e4, g.k)], [`100,000 items at n^${g.k}`, Math.pow(1e5, g.k)]] : [] }],
+  exp: [{ id: "key", name: "Guessing a key", d: (n) => n, dl: "one guess",
+    text: "Each extra unit of size doubles the work. Example: trying every subset of n items to find one that adds up to a target, or guessing an n-bit key.",
+    why: "no guess waits on another, so the depth is a single guess.",
+    marks: () => [["guess a 20-bit key", Math.pow(2, 20)], ["guess a 30-bit key", Math.pow(2, 30)], ["guess a 40-bit key", Math.pow(2, 40)]] }],
+  fact: [{ id: "routes", name: "Every route through n cities", d: (n) => n, dl: "one route",
+    text: "Every ordering is tried. Example: finding the shortest route through n cities by checking every possible order (brute-force travelling salesman).",
+    why: "no route waits on another, so the depth is a single route.",
+    marks: () => [["best route through 10 cities", factorial(10)], ["through 12 cities", factorial(12)], ["through 15 cities", factorial(15)]] }],
+};
+const GROWTH_OFF = "Off: the task is the baseline task as it is. Choose a growth law to ask how reach changes with task size.";
+
+// Depth, in tokens, of the chosen example problem at a size that takes E steps. Rises with E for every problem here.
+function problemDepth(g) {
+  const P = g.problem;
+  return (E) => P.all ? E : Math.max(1, P.d(Math.max(sizeOf(g.type, E, g.k), 2)));
+}
+
+// The example problem at three sizes, drawn on the chart as reference thresholds: [label, steps].
+// Constant and logarithmic problems cost too few steps to appear on these axes.
+function growthMarks(g) {
+  return g.problem && g.problem.marks ? g.problem.marks(g) : [];
 }
 
 // ---------- State ----------
@@ -565,7 +680,14 @@ let activeTask = 0;   // index into tasks of the one that sets E*; -1 when E* wa
 // A run's effort, rounded down to four figures so that the run itself still reaches the threshold it defines.
 function effortStr(E) { const e = Math.floor(Math.log10(E)); return (Math.floor(E / Math.pow(10, e - 3)) / 1000) + "e" + e; }
 // Required effort a task implies: typed for a custom task, otherwise the run's own effort at the current λ and r.
-function taskE(tk, r, lambda) { return tk.custom ? tk.E : Number(effortStr(effort(tk.B, tk.T, r, lambda))); }
+// With depth on, the run's effort is the largest task its agents and time could finish at that depth, so the run still sits
+// exactly on the threshold it defines. If the whole task is one chain, that is one agent's output over the run: the same as λ = 0.
+function runEffort(B, T, r, lambda, dp) {
+  const oneAgent = r * T;
+  if (!dp || dp.kind === "off" || B < oneAgent) return effort(B, T, r, lambda);
+  return effortWithDepth(oneAgent, Math.pow(B / oneAgent, lambda), dp);
+}
+function taskE(tk, r, lambda, dp) { return tk.custom ? tk.E : Number(effortStr(runEffort(tk.B, tk.T, r, lambda, dp))); }
 
 const fleets = [
   { name: "One 8-chip server", tiny: "8-chip server", chips: 8 },   // tiny: the label on a phone-width chart
@@ -588,9 +710,13 @@ function fleetStats(f, p) {
   const powerMW = Number.isFinite(p.chipW) ? chipsEff * p.chipW / 1e6 : NaN;
   const C = chipsEff * p.tps * 3600;
   const N = C / p.r;
-  const perHour = (N >= 1 ? p.r * Math.pow(N, p.lambda) : C) * p.quality;   // effort gained per hour, in reference-model tokens
-  const Tstar = p.Estar / perHour;
-  return { C, N, Tstar, Bstar: C * Tstar, chipsEff, capped, powerMW, energyMWh: powerMW * Tstar };
+  const k = Math.pow(N, p.lambda), seq = p.r * p.quality;   // swarm speed-up on the part that splits; one agent's hourly output in reference-model tokens
+  // One agent works through the depth D; the swarm shares out the rest. Below one agent there is no swarm to share it.
+  const chain = N >= 1 ? p.D / seq : 0;
+  const Tstar = N >= 1 ? chain + (p.Estar - p.D) / k / seq : p.Estar / (C * p.quality);
+  // Largest required effort the fleet finishes inside a window of h hours.
+  const within = (h) => N >= 1 ? effortWithDepth(seq * h, k, p.dp) : C * p.quality * h;
+  return { C, N, Tstar, Bstar: C * Tstar, chipsEff, capped, powerMW, energyMWh: powerMW * Tstar, chain, deep: chain > Tstar / 2, within };
 }
 
 function fmtPower(mw) {
@@ -626,6 +752,8 @@ const qualityIn = $("quality");
 const tpsIn = $("tps"), hwPreset = $("hwPreset"), chipPriceIn = $("chipPrice"), rentIn = $("rent");
 const chipWIn = $("chipW"), powerCapIn = $("powerCap"), powerPreset = $("powerPreset");
 const markLambdaIn = $("markLambda");
+const depthMatch = $("depthMatch");
+const depthPreset = $("depthPreset"), depthIn = $("depth");
 const trendIn = $("trend"), trendPreset = $("trendPreset"), yearsIn = $("years");
 const growthSel = $("growth"), sizeIn = $("size"), polyKIn = $("polyK"), fleetWinIn = $("fleetWin");
 const taskSel = $("task"), lambdaIn = $("lambda"), lambdaOut = $("lambdaOut"), estarIn = $("estar"), rateIn = $("rate");
@@ -680,16 +808,51 @@ function refreshBudgets() {
   });
 }
 
+// The example problem that goes with the current growth law, or none when task scaling is off.
+function currentProblem() {
+  const list = PROBLEMS[growthSel.value];
+  return list ? list[0] : null;
+}
+// Picking a growth law hands its example problem's depth to the Depth section.
+function linkDepth() {
+  const has = !!currentProblem();
+  depthMatch.disabled = !has;
+  if (has) depthPreset.value = "match"; else if (depthPreset.value === "match") depthPreset.value = "";
+}
+
+// The depth setting: a formula preset, agent-time at the current r, or a typed number of tokens. Empty means off.
+function depthSpec(r, g) {
+  const v = depthPreset.value, typed = depthIn.value.trim();
+  if (v === "match") return g.problem && g.ok ? { kind: "fn", f: problemDepth(g) } : { kind: "off" };
+  if (v.startsWith("h:")) return Number.isFinite(r) ? { kind: "fixed", D: r * Number(v.slice(2)) } : { kind: "off" };
+  if (v === "custom" && typed !== "") { const D = parseNum(typed); return Number.isFinite(D) ? { kind: "fixed", D } : { kind: "off", bad: true }; }
+  return { kind: "off" };
+}
+
+// The depth setting as it stands, before E* is known: a run's required effort is worked out from it.
+function depthNow(r) {
+  const g = { type: growthSel.value, k: parseNum(polyKIn.value), problem: currentProblem() };
+  g.ok = g.type !== "poly" || Number.isFinite(g.k);
+  return depthSpec(r, g);
+}
+
+// Cheapest budget that reaches the task by deadline T, at the task's depth.
+function needBudget(T, p) {
+  return thresholdBudget(T, p.r, p.lambda, p.Estar, p.D);
+}
+
 function params() {
   const Ebase = parseNum(estarIn.value), fc = forecast();
-  const g = { type: growthSel.value, k: parseNum(polyKIn.value), E: Ebase, n0: referenceSize(growthSel.value, Ebase) };
+  const g = { type: growthSel.value, k: parseNum(polyKIn.value), E: Ebase, n0: referenceSize(growthSel.value, Ebase), problem: currentProblem() };
   const size = g.type === "none" ? 1 : Math.pow(10, Number(sizeIn.value));   // with scaling off the task stays at the reference size
   // The derived-size laws need a reference effort comfortably above one step.
   g.ok = (g.type !== "poly" || Number.isFinite(g.k)) && (!["log", "nlogn", "exp", "fact"].includes(g.type) || Ebase > 4);
   const gl = g.ok ? growthLog10(size, g) : NaN;
   // Required effort at this size. Capped so that an out-of-reach task stays a finite number the rest of the code can handle.
   const Estar = Number.isFinite(gl) ? Math.min(Ebase * Math.pow(10, Math.min(gl, 300)), 1e300) : NaN;
-  return { lambda: Number(lambdaIn.value), markLambda: Number(markLambdaIn.value), Estar, Ebase, g, size, gl, fleetWin: parseNum(fleetWinIn.value), r: parseNum(rateIn.value), price: fc.price, price0: fc.base, trend: fc.trend, years: fc.years, trendBad: fc.bad,
+  const r = parseNum(rateIn.value), dp = depthSpec(r, g);
+  const D = Number.isFinite(Estar) ? depthFor(Estar, dp) : 0;   // depth of the task as drawn; 0 when off
+  return { lambda: Number(lambdaIn.value), markLambda: Number(markLambdaIn.value), Estar, Ebase, g, size, gl, fleetWin: parseNum(fleetWinIn.value), r, dp, D, Tmin: D / r, price: fc.price, price0: fc.base, trend: fc.trend, years: fc.years, trendBad: fc.bad,
            tps: parseNum(tpsIn.value), quality: parseNum(qualityIn.value), chipPrice: parseNum(chipPriceIn.value), rent: parseNum(rentIn.value),
            chipW: parseNum(chipWIn.value), capMW: powerCapIn.value.trim() === "" ? Infinity : parseNum(powerCapIn.value) };
 }
@@ -759,9 +922,9 @@ function buildTaskRows(focusLast) {
     : `<tr id="trow${i}" title="${esc(tk.note)}">${showCell(tk, "showT" + i)}<td class="pick">${pick(tk, i)}</td><td class="who">${diamond("")}<span class="nm">${esc(tk.name)}</span>` +
       `<div class="srcline">Measured run · ${esc(tk.source)}</div></td>` +
       `<td>${tk.agents}</td><td>${tk.tokens}</td><td>${tk.when}</td><td>${tk.cost}</td>`;
-  const cells = (i) => calcCells(["tE", "tX", "tO", "tC"], i) + "</tr>";
+  const cells = (i) => calcCells(["tE", "tX", "tO", "tC", "tF", "tU"], i) + "</tr>";
   tasks.forEach((tk, i) => { if (!tk.custom) html += row(tk, i) + cells(i); });
-  html += yoursRow(11, "Try a required effort of your own.", "addTask", "+ Add a task");
+  html += yoursRow(13, "Try a required effort of your own.", "addTask", "+ Add a task");
   tasks.forEach((tk, i) => { if (tk.custom) html += row(tk, i) + cells(i); });
   tbody.innerHTML = html;
   tasks.forEach((tk, i) => {
@@ -772,8 +935,8 @@ function buildTaskRows(focusLast) {
     wireInput("tEin" + i, parseNum, (v) => { tk.E = v; applyEstarPreset(); });
     $("tdel" + i).addEventListener("click", () => {
       tasks.splice(i, 1);
-      if (activeTask === i) activeTask = 0; else if (activeTask > i) activeTask -= 1;
-      $("estarPreset").value = activeTask === 0 ? "ns:" : "custom";
+      // Only removing the baseline task itself changes the baseline; otherwise the E* preset stays as it was.
+      if (activeTask === i) { activeTask = 0; $("estarPreset").value = "ns:"; } else if (activeTask > i) activeTask -= 1;
       applyEstarPreset(); buildTaskRows(); update(); $("addTask").focus();
     });
   });
@@ -942,11 +1105,30 @@ function drawChart(p) {
   for (let i = 0; i <= n; i++) samples.push(Math.pow(10, tMin + (tMax - tMin) * i / n));
   if (tKinkTrue > samples[0] && tKinkTrue < samples[n]) samples.push(tKinkTrue);
   samples.sort((a, b) => a - b);
-  const pts = samples.map(T => [px(T), py(clampB(thresholdBudget(T, r, lambda, Estar)))]);
+  // Depth limit: the threshold climbs without limit as the deadline nears T = D / r, and nothing left of it is within reach.
+  // Sample times for a curve with that limit: only those right of it, packed closely beside it so the climb is drawn smoothly.
+  const timesFor = (wall) => {
+    if (!(wall > samples[0])) return samples;
+    const near = [];
+    for (let j = 0.25; j <= 6; j += 0.25) near.push(wall * (1 + Math.pow(10, -j)));
+    return samples.filter(T => T > wall).concat(near.filter(T => T < samples[n])).sort((a, b) => a - b);
+  };
+  const tWall = p.Tmin, walled = tWall > samples[0];
+  const live = timesFor(tWall);
+  const pts = live.map(T => [px(T), py(clampB(needBudget(T, p)))]);
+  $("legendDepth").style.display = walled && live.length ? "" : "none";
+  // A task's threshold as chart points, at that task's own depth.
+  const thresholdPts = (E, lam, D) => {
+    const tp = timesFor(D / r).map(T => [px(T), py(Math.min(Math.max(thresholdBudget(T, r, lam, E, D), bottom / 10), top * 10))]);
+    if (D / r > samples[0] && tp.length) tp.unshift([px(D / r), py(top * 10)]);   // straight up at the depth limit
+    return tp;
+  };
 
   // Shaded reachable region: above the curve.
-  const poly = pts.map(([x, y]) => `${x},${y}`).join(" ") + ` ${px(samples[samples.length - 1])},${py(top)} ${px(samples[0])},${py(top)}`;
-  plot.appendChild(el("polygon", { points: poly, fill: "rgba(15,98,254,0.18)", stroke: "none" }));
+  if (live.length) {
+    const poly = pts.map(([x, y]) => `${x},${y}`).join(" ") + ` ${px(live[live.length - 1])},${py(top)} ${px(live[0])},${py(top)}`;
+    plot.appendChild(el("polygon", { points: poly, fill: "rgba(15,98,254,0.18)", stroke: "none" }));
+  }
 
   // B = rT line (N = 1)
   const tA = Math.pow(10, tMin), tB = Math.pow(10, tMax);
@@ -961,23 +1143,28 @@ function drawChart(p) {
 
   // Example problems for the chosen growth law: each drawn as the threshold a task of that effort would have.
   // Keep only those whose curve actually passes through the plot.
-  const marks = growthMarks(p.g).map(([name, E]) => [name, samples.map(T => [px(T), py(Math.min(Math.max(thresholdBudget(T, r, p.markLambda, E), bottom / 10), top * 10))])])
+  const markDepth = p.g.problem && p.g.ok ? problemDepth(p.g) : () => 0;
+  const marks = growthMarks(p.g).map(([name, E]) => [name, thresholdPts(E, p.markLambda, Math.min(markDepth(E), E))])
     .filter(([, mp]) => mp.some(([x, y]) => x >= M.l + 10 && y >= M.t + 18 && y <= H - M.b));
   $("legendMarks").style.display = marks.length ? "" : "none";
   $("legendMarksText").textContent = `example problem, at one token per step (λ = ${p.markLambda.toFixed(2)})`;
   marks.forEach(([name, mp]) => {
     plot.appendChild(el("polyline", { points: mp.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" "), fill: "none", stroke: "#a8a8a8", "stroke-width": 1.5, "stroke-dasharray": "2 5" }));
     // Label where the curve first comes inside the plot, a little in from the left edge.
-    const at = mp.find(([x, y]) => x >= M.l + 10 && y >= M.t + 18);
+    // Label where the line levels off: past its climb to the depth limit, or at the left edge when that limit is off the chart.
+    const flatY = mp[mp.length - 1][1];
+    const at = (p.markLambda === 1 && mp.find(([x, y]) => x >= M.l + 10 && y >= Math.max(M.t + 18, flatY - 12) && y <= H - M.b))
+      || mp.find(([x, y]) => x >= M.l + 10 && y >= M.t + 18 && y <= H - M.b) || mp[mp.length - 1];   // a sloped line is labelled where it first comes inside the plot
     plot.appendChild(el("text", { x: at[0] + 4, y: at[1] - 6, "font-size": 12, "font-style": "italic", fill: "#c6c6c6", stroke: "#262626", "stroke-width": 3, "paint-order": "stroke" }, name));
   });
 
   // Thresholds of the tasks that are not the baseline: dashed lines, so tasks can be compared on one chart.
   tasks.forEach((tk, i) => {
     if (i === activeTask || off(tk)) return;
-    const E = taskE(tk, r, lambda);
+    const E = taskE(tk, r, lambda, p.dp);
     if (!Number.isFinite(E)) return;
-    const tp = samples.map(T => [px(T), py(Math.min(Math.max(thresholdBudget(T, r, lambda, E), bottom / 10), top * 10))]);
+    const tp = thresholdPts(E, lambda, depthFor(E, p.dp));
+    if (!tp.length) return;
     plot.appendChild(el("polyline", { points: tp.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" "), fill: "none", stroke: tk.custom ? "#f4f4f4" : REAL, "stroke-width": 1.5, "stroke-dasharray": "7 4", opacity: 0.8 }));
     if (!tk.custom) return;   // a measured run is labelled at its diamond; a typed task has no point, so label its line
     const at = tp.find(([x, y]) => x >= M.l + 10 && y >= M.t + 18 && y <= H - M.b - 6);
@@ -986,19 +1173,28 @@ function drawChart(p) {
 
   // Curve itself (skip points where threshold is infinite)
   let d = "", pen = false;
-  samples.forEach((T, i) => {
-    const B = thresholdBudget(T, r, lambda, Estar);
-    if (!Number.isFinite(B)) { pen = false; return; }
+  live.forEach((T, i) => {
+    const B = needBudget(T, p);
+    if (Number.isNaN(B) || (B === Infinity && !walled)) { pen = false; return; }
     // Cap far above the plot (instead of at its edge) so the clipped curve doesn't trace the top border.
     d += (pen ? "L" : "M") + pts[i][0].toFixed(2) + "," + py(Math.min(B, top * 10)).toFixed(2);
     pen = true;
   });
   plot.appendChild(el("path", { d, fill: "none", stroke: "#4589FF", "stroke-width": 3 }));
 
-  // Name the blue line. The task behind it is already named at its own data point.
+  // Name the blue line, clear of its depth limit. The task behind it is already named at its own data point.
   {
-    const at = pts.find(([x, y]) => x >= M.l + 12 && y >= M.t + 26 && y <= H - M.b - 8);
-    if (at) plot.appendChild(el("text", { x: at[0] + 4, y: at[1] + (small ? 17 : -9), "font-size": small ? 11 : 13, "font-weight": 600, fill: "#78A9FF", stroke: "#262626", "stroke-width": 4, "paint-order": "stroke" }, "Baseline task"));
+    const from = walled ? px(tWall) + 30 : M.l + 12;
+    const at = pts.find(([x, y]) => x >= from && y >= M.t + 26 && y <= H - M.b - 8) || pts.find(([x, y]) => x >= M.l + 12 && y >= M.t + 26 && y <= H - M.b - 8);
+    const right = at && at[0] < W - M.r - 110;   // near the right edge the name goes to the left of its point
+    if (at) plot.appendChild(el("text", { x: right ? at[0] + 4 : at[0] - 6, y: at[1] + (small ? 17 : -9), "text-anchor": right ? "start" : "end", "font-size": small ? 11 : 13, "font-weight": 600, fill: "#78A9FF", stroke: "#262626", "stroke-width": 4, "paint-order": "stroke" }, "Baseline task"));
+  }
+
+  // The depth limit itself: a faint line the threshold climbs toward, named at the time axis where nothing else is drawn.
+  if (walled && live.length && px(tWall) > M.l + 4) {
+    const wx = px(tWall), right = wx < W - M.r - 150;
+    plot.appendChild(el("line", { x1: wx, x2: wx, y1: M.t, y2: H - M.b, stroke: "#4589FF", "stroke-width": 1.5, "stroke-dasharray": "2 4", opacity: 0.8 }));
+    plot.appendChild(el("text", { x: right ? wx + 6 : wx - 6, y: H - M.b - 8, "text-anchor": right ? "start" : "end", "font-size": small ? 11 : 12, "font-weight": 600, fill: "#78A9FF", stroke: "#262626", "stroke-width": 4, "paint-order": "stroke" }, `depth limit: ${fmtDur(tWall)}`));
   }
 
   // Label for the shaded region
@@ -1007,8 +1203,8 @@ function drawChart(p) {
   // Actors
   actors.forEach((a) => {
     if (off(a)) return;
-    const E = effort(a.B, a.T, r, lambda);
-    const ok = E >= Estar;
+    const E = effort(a.B, a.T, r, lambda, p.D);
+    const ok = E >= Estar, deep = !ok && effort(a.B, a.T, r, lambda) >= Estar;   // deep: it is the depth that keeps the task out of reach
     const x = px(a.T), y = py(a.B);
     const grp = el("g", {});
     grp.appendChild(el("circle", { cx: x, cy: y, r: 8, fill: ok ? "#785EF0" : "#DC267F", stroke: a.custom ? "#f4f4f4" : "#262626", "stroke-width": 2 }));   // a light ring marks a point the reader added
@@ -1022,8 +1218,8 @@ function drawChart(p) {
       `Budget B: ${fmt(a.B)} tokens${a.usd !== undefined ? " (" + fmtUsd(a.usd) + " at " + fmtUsd(p.price) + "/M)" : ""}<br>Deadline T: ${fmt(a.T)} h<br>` +
       `Agents N = B/(rT): ${N < 1 ? fmt(N) + " (<1)" : fmt(N)}<br>` +
       `Effort E: ${fmt(E)} (${fmt(E / Estar)}× E*)<br>` +
-      `Cheapest way to reach by this deadline: ${Number.isFinite(thresholdBudget(a.T, r, lambda, Estar)) ? fmtUsd(thresholdBudget(a.T, r, lambda, Estar) * p.price / 1e6) : "not possible"}<br>` +
-      `<span class="${ok ? "yes" : "no"}">${ok ? "Reaches the task" : "Does not reach the task"}</span>` +
+      `Cheapest way to reach by this deadline: ${Number.isFinite(needBudget(a.T, p)) ? fmtUsd(needBudget(a.T, p) * p.price / 1e6) : "not possible"}<br>` +
+      `<span class="${ok ? "yes" : "no"}">${ok ? "Reaches the task" : deep ? "Does not reach the task. It would with no depth: the limit here is " + fmtDur(p.Tmin) : "Does not reach the task"}</span>` +
       (a.note ? `<div class="src">${esc(a.note)}<br>Source: ${esc(a.source)}</div>` : "");
     attachTip(grp, a.name, html);
     plot.appendChild(grp);
@@ -1032,7 +1228,7 @@ function drawChart(p) {
   // Measured task runs: a gold diamond where the run actually sat. Its threshold passes through it.
   tasks.forEach((tk, i) => {
     if (tk.custom || off(tk)) return;
-    const E = taskE(tk, r, lambda), N = tk.B / (r * tk.T);
+    const E = taskE(tk, r, lambda, p.dp), N = tk.B / (r * tk.T);
     const x = px(tk.T), y = py(tk.B), k = 10;
     const grp = el("g", {});
     grp.appendChild(el("polygon", { points: `${x},${y - k} ${x + k},${y} ${x},${y + k} ${x - k},${y}`, fill: REAL, stroke: i === activeTask ? "#4589FF" : "#262626", "stroke-width": 2 }));
@@ -1064,7 +1260,7 @@ function drawChart(p) {
       `Chips: ${fmt(f.chips)}` + (Number.isFinite(p.chipPrice) ? ` (${fmtUsd(f.chips * p.chipPrice)} to buy)` : "") + `<br>` +
       `Capacity C: ${fmt(st.C)} tokens/hour<br>` +
       `Agents N = C/r: ${st.N < 1 ? fmt(st.N) + " (<1)" : fmt(st.N)}<br>` +
-      `Reaches E* after: ${fmtDur(st.Tstar)}<br>` +
+      `Reaches E* after: ${fmtDur(st.Tstar)}${st.chain > 0 ? ", of which " + fmtDur(st.chain) + " on the sequential chain" : ""}<br>` +
       (Number.isFinite(st.powerMW) ? `Power draw: ${fmtPower(st.powerMW)}${st.capped ? " (capped: only " + fmt(st.chipsEff) + " chips can run)" : ""}<br>Energy for that run: ${fmt(st.energyMWh)} MWh<br>` : "") +
       (Number.isFinite(p.rent) ? `Rental cost of that run: ${fmtUsd(st.chipsEff * st.Tstar * p.rent)}<br>` : "") +
       `Tokens generated by then: ${fmt(st.Bstar)}` +
@@ -1092,7 +1288,9 @@ function update() {
   lambdaOut.value = p.lambda.toFixed(2);
   estarIn.classList.toggle("bad", !Number.isFinite(p.Ebase));
   const gt = p.g.type;
-  $("growthEx").textContent = GROWTH_EXAMPLES[gt] || "";
+  const P = p.g.problem;
+  $("growthEx").textContent = P ? P.text : GROWTH_OFF;
+  depthMatch.textContent = P ? `Example problem's depth: ${P.dl}` : "Example problem's depth (needs a growth law)";
   $("polyRow").style.display = gt === "poly" ? "" : "none";
   sizeIn.disabled = gt === "none";
   markLambdaIn.disabled = growthMarks(p.g).length === 0;   // no example lines to draw for this growth law
@@ -1107,6 +1305,17 @@ function update() {
     `Required effort at this size: ${fmt(p.Estar)} tokens, ${fmt(Math.pow(10, p.gl))}× the reference.` +
     (Number.isFinite(p.g.n0) ? ` Derived size of the baseline task: n₀ ≈ ${fmt(p.g.n0)}.` :
      gt === "log" ? " The baseline task's derived size is too large to show (2 to the power of its effort), so a logarithmic task barely grows." : "");
+  const dv = depthPreset.value, dOn = p.dp.kind !== "off";
+  if (dv !== "custom") depthIn.value = dOn && Number.isFinite(p.Estar) ? fmt(p.D) : "";   // a preset fills the field; typing in it switches to Custom
+  depthIn.classList.toggle("bad", !!p.dp.bad);
+  $("depthEx").textContent = dv === "match" && P ? `${P.name}: ${P.why}` : DEPTH_EXAMPLES[dv] || "";
+  const share = p.D / p.Estar * 100, kv = (k, v) => `<div><span>${k}</span><b>${v}</b></div>`;
+  $("depthOut").innerHTML = !dOn || !Number.isFinite(p.Estar) || !Number.isFinite(p.r) ? "" :
+    kv("Depth", `${fmt(p.D)} tokens`) +
+    kv("Share of the required effort", share >= 99.95 ? "100%" : share < 0.01 ? "under 0.01%" : Number(share.toPrecision(2)) + "%") +
+    kv("Fastest possible", fmtDur(p.Tmin)) +
+    kv("Half the time on the chain at", p.D >= p.Estar ? "1 agent" : `${fmt(usefulAgents(p.Estar, p.D, p.lambda))} agents`) +
+    (p.dp.kind === "fixed" && p.dp.D > p.Estar ? `<div><span>Capped at E*: depth cannot exceed the required effort.</span></div>` : "");
   rateIn.classList.toggle("bad", !Number.isFinite(p.r));
   priceIn.classList.toggle("bad", !Number.isFinite(p.price0));
   trendIn.classList.toggle("bad", p.trendBad);
@@ -1133,6 +1342,8 @@ function update() {
       $("fleetNote").textContent += ` With ${fmtPower(p.capMW)} available, at most ${fmt(floor.chipsEff)} chips can run, so no fleet reaches the task in under ${fmtDur(floor.Tstar)}.`;
     }
   }
+  if (dOn && Number.isFinite(p.Tmin) && Number.isFinite(p.quality))
+    $("fleetNote").textContent += ` With the depth set under Parameters, no fleet reaches the task in ${p.D >= p.Estar ? "under " + fmtDur(p.Tmin / p.quality) : fmtDur(p.Tmin / p.quality) + " or less"}, however many chips it has.`;
   const invalid = !Number.isFinite(p.Estar) || !Number.isFinite(p.r) || !Number.isFinite(p.price) || !Number.isFinite(p.tps) || !Number.isFinite(p.quality);
   document.querySelector("main").style.opacity = invalid ? "0.35" : "";   // dim stale results while an input is invalid
   if (invalid) return;
@@ -1142,53 +1353,58 @@ function update() {
     $("fcost" + i).textContent = Number.isFinite(p.chipPrice) ? fmtUsd(f.chips * p.chipPrice) : "";
     $("fC" + i).textContent = fmt(st.C);
     $("fN" + i).textContent = st.N < 1 ? fmt(st.N) + " (<1)" : fmt(st.N);
-    $("fT" + i).textContent = fmtDur(st.Tstar);
+    $("fT" + i).textContent = fmtDur(st.Tstar) + (st.deep ? " (mostly depth)" : "");
     $("fdot" + i).style.background = f.real ? REAL : FLEET;
     $("fR" + i).textContent = Number.isFinite(p.rent) ? fmtUsd(st.chipsEff * st.Tstar * p.rent) : "";
     $("fP" + i).textContent = fmtPower(st.powerMW) + (st.capped ? " (capped)" : "");
-    // Effort the fleet accumulates inside the time window: its hourly effort × the window.
-    $("fS" + i).textContent = Number.isFinite(p.fleetWin) ? fmtSize(largestSize(p.Estar / st.Tstar * p.fleetWin, p.Ebase, p.g), p.g) : "";
+    // The largest required effort the fleet finishes inside the time window, at the depth such a task would have.
+    $("fS" + i).textContent = Number.isFinite(p.fleetWin) ? fmtSize(largestSize(st.within(p.fleetWin), p.Ebase, p.g), p.g) : "";
   });
 
   actors.forEach((a, i) => {
     const N = a.B / (p.r * a.T);
-    const E = effort(a.B, a.T, p.r, p.lambda);
-    const ok = E >= p.Estar;
+    const E = effort(a.B, a.T, p.r, p.lambda, p.D);
+    const ok = E >= p.Estar, deep = !ok && effort(a.B, a.T, p.r, p.lambda) >= p.Estar;   // deep: it is the depth that keeps the task out of reach
     $("B" + i).textContent = fmt(a.B);
     $("N" + i).textContent = N < 1 ? fmt(N) + " (<1)" : fmt(N);
     $("E" + i).textContent = fmt(E);
     $("R" + i).textContent = fmt(E / p.Estar);
-    const need = thresholdBudget(a.T, p.r, p.lambda, p.Estar);
+    const need = needBudget(a.T, p);
     $("M" + i).textContent = Number.isFinite(need) ? fmtUsd(need * p.price / 1e6) : "not possible";
-    $("S" + i).textContent = fmtSize(largestSize(E, p.Ebase, p.g), p.g);
+    $("S" + i).textContent = fmtSize(largestSize(N >= 1 ? effortWithDepth(p.r * a.T, Math.pow(N, p.lambda), p.dp) : a.B, p.Ebase, p.g), p.g);
     // Wait until the dollar budget reaches the task, from today's price. Only for points defined in dollars.
     const wait = a.usd !== undefined ? yearsToReach(a.usd, need * p.price0 / 1e6, p.trend) : NaN;
     $("Y" + i).textContent = Number.isNaN(wait) ? "—" : wait === 0 ? "now" : fmtDur(wait * 8760);
-    $("ok" + i).innerHTML = ok ? '<span class="yes">reach</span>' : '<span class="no">no reach</span>';
+    $("ok" + i).innerHTML = ok ? '<span class="yes">reach</span>' : `<span class="no">${deep ? "depth limit" : "no reach"}</span>`;
     const dot = $("dot" + i);
     dot.style.background = ok ? "#785EF0" : "#DC267F";
   });
 
   tasks.forEach((tk, i) => {
-    const E = taskE(tk, p.r, p.lambda);
+    const E = taskE(tk, p.r, p.lambda, p.dp);
     $("tE" + i).textContent = fmt(E);
     $("tX" + i).textContent = fmt(E / p.Estar) + "×";
     $("tO" + i).textContent = fmtDur(E / p.r);
     $("tC" + i).textContent = fmtUsd(E * p.price / 1e6);
+    const D = depthFor(E, p.dp);
+    $("tF" + i).textContent = dOn ? fmtDur(D / p.r) : "—";
+    $("tU" + i).textContent = dOn ? fmt(usefulAgents(E, D, p.lambda)) : "—";
     $("use" + i).checked = i === activeTask;
     $("trow" + i).classList.toggle("sel", i === activeTask);
   });
   $("taskNote").textContent = (activeTask < 0
     ? "No task here is the baseline: the blue line comes from the E* typed under Parameters. Pick a row in the Baseline column to use it instead."
     : `Baseline task: ${tasks[activeTask].name}. It sets E* under Parameters and is the blue line on the chart.`) +
-    " A measured run's required effort depends on λ and r, so it moves when they change; a task you add keeps the effort you typed. Every task is drawn with the λ under Parameters." +
-    (p.g.type !== "none" && p.size !== 1 ? ` Task scaling is on, so the blue line is the baseline task at ${fmt(p.size)}× its size.` : "");
+    " A measured run's required effort depends on λ, r and depth, so it moves when they change; a task you add keeps the effort you typed. Every task is drawn with the λ under Parameters." +
+    (p.g.type !== "none" && p.size !== 1 ? ` Task scaling is on, so the blue line is the baseline task at ${fmt(p.size)}× its size.` : "") +
+    (dOn ? " Depth is on: a measured run's required effort is worked out at this depth, so the run still sits on its own line. Fastest possible and Useful agents apply the depth to each task at its own size." : "");
 
   const c = speedupCost(10, p.lambda);
   $("speedup").innerHTML = p.lambda <= 0
     ? "At λ = 0, no amount of extra compute buys a speedup."
     : `At λ = ${p.lambda.toFixed(2)}, finishing <b>10× faster</b> costs <b>${fmt(c)}×</b> the compute (10<sup>(1−λ)/λ</sup>). ` +
-      `High λ favors actors with money and little time; low λ favors actors with time and little money.`;
+      `High λ favors actors with money and little time; low λ favors actors with time and little money.` +
+      (dOn ? " With depth on, speed costs more than this near the depth limit." : "");
 
   drawChart(p);
 }
@@ -1209,7 +1425,7 @@ function applyEstarPreset() {
   if (tk && activeTask !== 0) {   // a baseline task other than the default one supplies E* directly
     const rr = parseNum(rateIn.value);
     if (tk.custom) estarIn.value = tk.E.toExponential().replace("+", "");   // 5e12, not 5000000000000
-    else if (Number.isFinite(rr)) estarIn.value = effortStr(effort(tk.B, tk.T, rr, Number(lambdaIn.value)));
+    else if (Number.isFinite(rr)) estarIn.value = effortStr(runEffort(tk.B, tk.T, rr, Number(lambdaIn.value), depthNow(rr)));
     return;
   }
   const v = estarPreset.value;
@@ -1220,10 +1436,10 @@ function applyEstarPreset() {
   if (kind === "ns") {
     // Effort of the published run (3e11 tokens, 88 h) at the current λ and r, rounded down so the run itself still reaches it.
     if (!Number.isFinite(r)) return;
-    estarIn.value = effortStr(effort(3e11, 88, r, Number(lambdaIn.value)));
+    estarIn.value = effortStr(runEffort(3e11, 88, r, Number(lambdaIn.value), depthNow(r)));
     return;
   }
-  if (Number.isFinite(r)) estarIn.value = fmt(r * Number(x));
+  if (Number.isFinite(r)) estarIn.value = effortStr(r * Number(x));   // rounded down, so one agent working that long still reaches it
 }
 estarPreset.addEventListener("change", () => { activeTask = estarPreset.value === "ns:" ? 0 : -1; applyEstarPreset(); update(); });   // only the first preset is a task in the table
 ratePreset.addEventListener("change", () => {
@@ -1245,8 +1461,12 @@ trendPreset.addEventListener("change", () => {
 trendIn.addEventListener("input", () => { trendPreset.value = "custom"; refreshBudgets(); update(); });
 yearsIn.addEventListener("input", () => { refreshBudgets(); update(); });
 
-growthSel.addEventListener("change", update);
-[sizeIn, polyKIn, fleetWinIn, markLambdaIn].forEach(inp => inp.addEventListener("input", update));
+growthSel.addEventListener("change", () => { linkDepth(); applyEstarPreset(); update(); });
+[sizeIn, fleetWinIn, markLambdaIn].forEach(inp => inp.addEventListener("input", update));
+polyKIn.addEventListener("input", () => { applyEstarPreset(); update(); });
+
+depthPreset.addEventListener("change", () => { applyEstarPreset(); update(); });
+depthIn.addEventListener("input", () => { depthPreset.value = "custom"; applyEstarPreset(); update(); });
 
 hwPreset.addEventListener("change", () => { if (hwPreset.value !== "custom") tpsIn.value = hwPreset.value; update(); });
 tpsIn.addEventListener("input", () => { hwPreset.value = "custom"; update(); });
@@ -1291,6 +1511,7 @@ new ResizeObserver(() => {
 }).observe($("chartBox"));
 window.addEventListener("resize", () => { cancelAnimationFrame(chartRaf); chartRaf = requestAnimationFrame(update); });
 
+linkDepth();
 refreshBudgets();
 applyEstarPreset();
 buildTaskRows();
