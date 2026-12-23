@@ -42,8 +42,8 @@ budget, a deadline, a fleet of chips, or a power supply.
   than eight chips do, but an exponential task only slightly bigger.
 - **Depth (a what-if, off by default).** Set how much of a task must be done
   in sequence. Picking a growth law sets it to the example problem's depth,
-  which then grows with the task's size; an agent-hour, an agent-day or a
-  typed amount can be chosen instead. One agent has to work through
+  which then grows with the task's size; an agent-hour, an agent-day, an
+  agent-week or a typed amount can be chosen instead. One agent has to work through
   that chain, and λ applies only to the rest. A small swarm barely notices;
   a large one spends most of its time waiting, so each extra agent helps
   less. The threshold bends upward and climbs toward a time no budget can
@@ -100,7 +100,7 @@ drawer.
 | | Swarm | Many AI agents working on one task in parallel. |
 | | Dwell time | How long an intrusion runs before it is detected. Used here as a stand-in for an attacker's deadline. |
 | | Estimate | A point built from a published dollar figure and time window, assuming the whole sum is spent on tokens. That is an upper bound, except for the Hobbyist: a subscription usually allows more usage than the same money buys through the API. |
-| | Task | Something to be done, expressed as the effort it requires. A measured task is a completed run with published token counts and duration; its required effort is the run's own effort at the chosen λ and r. |
+| | Task | Something to be done, expressed as the effort it requires. A measured task is a completed run with published token counts and duration; its required effort is the run's own effort at the chosen λ, r and depth. |
 | | Actor | Whoever brings effort to a task: a budget and a deadline. A capability, not a task. |
 
 ## Limits
