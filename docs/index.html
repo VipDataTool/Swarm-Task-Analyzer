@@ -319,7 +319,7 @@
         <option value="custom">Custom</option>
       </select>
       <input id="powerCap" type="text" value="" placeholder="no cap" style="margin-top: 6px">
-      <div class="hint">The power available to the site. It limits how many chips can run at once. Leave it empty for no limit.</div>
+      <div class="hint">The power available to the site. It limits how many chips can run at once, and so how many tokens any budget can turn into work by a deadline. Leave it empty for no limit.</div>
 
       </div>
     </details>
@@ -346,7 +346,7 @@
         <ul>
           <li>A fleet producing C tokens per hour has a budget that grows with time: <code>B = C · T</code>.</li>
           <li>Its agent count <code>N = C / r</code> is fixed, so its effort grows in step with time.</li>
-          <li><b>Power:</b> with P watts available and w watts per chip, at most <code>P / w</code> chips can run. That sets a floor on the time to reach any task.</li>
+          <li><b>Power:</b> with P watts available and w watts per chip, at most <code>P / w</code> chips can run. They generate at most <code>C<sub>max</sub></code> tokens per hour, so no budget above <code>C<sub>max</sub> · T</code> can be spent by deadline T. Reach stops at that line: a point above it is out of reach, however large its budget. Where the line meets the threshold is the earliest any task can be reached.</li>
           <li><b>Token quality q:</b> a fleet running a weaker model gains q times the effort per hour.</li>
         </ul>
 
@@ -392,6 +392,7 @@
           <span><span class="dot" style="background: #FFB000; border-radius: 0"></span>frontier lab's announced chips</span>
           <span id="legendMarks" style="display: none"><span class="sw" style="border-top: 2px dotted #a8a8a8"></span><span id="legendMarksText">example problem, at one token per step</span></span>
           <span id="legendDepth" style="display: none"><span class="sw" style="border-left: 2px dotted var(--curve); width: 8px; height: 12px"></span>depth limit: the threshold climbs toward it and never crosses</span>
+          <span id="legendPower" style="display: none"><span class="sw" style="border-top: 2px dashed var(--curve)"></span>power limit: the most tokens the available power can generate by each deadline</span>
           <span><span class="dot mine" style="background: var(--reach); margin-left: 2px"></span>your scenario (not data)</span>
           <span>Hover, tap or Tab to a point for details. Untick a row's Chart box in the tables below to take it off the chart.</span>
         </div>
@@ -429,7 +430,7 @@
           </thead>
           <tbody id="rows"></tbody>
         </table></div>
-        <div class="note">N = B / (rT). Min. cost is the cheapest budget that reaches the task by that deadline, at the token price under Parameters. When N &lt; 1 the actor cannot keep one agent busy for the whole deadline, so E = B. Largest task shows a dash while task scaling is off. Reaches in shows a dash while the price forecast is off. With a depth set under Parameters, Effort E counts the swarm's gain only on the part of the task that splits, and Reach shows "depth limit" for an actor who would reach the task with no depth.</div>
+        <div class="note">N = B / (rT). Min. cost is the cheapest budget that reaches the task by that deadline, at the token price under Parameters. When N &lt; 1 the actor cannot keep one agent busy for the whole deadline, so E = B. Largest task shows a dash while task scaling is off. Reaches in shows a dash while the price forecast is off. With a depth set under Parameters, Effort E counts the swarm's gain only on the part of the task that splits, and Reach shows "depth limit" for an actor who would reach the task with no depth. With a power limit set, a budget larger than that power can generate by the deadline is out of reach, and Reach shows "power limit" for it. Agents N and Effort E then count only the tokens that can be generated, and Min. cost shows the cheapest budget that fits under the limit.</div>
       </div>
     </details>
 
@@ -728,6 +729,23 @@ function fleetStats(f, p) {
   return { C, N, Tstar, Bstar: C * Tstar, chipsEff, capped, powerMW, energyMWh: powerMW * Tstar, chain, deep: chain > Tstar / 2, within };
 }
 
+// Tokens per hour the power available can generate: every chip it can run, at the chip's rate. Infinity with no cap.
+function capRate(p) {
+  const c = p.capMW * 1e6 / p.chipW * p.tps * 3600;
+  return Number.isFinite(p.capMW) && c >= 0 ? c : Infinity;
+}
+// The part of a budget that can be turned into tokens by deadline T under the power cap.
+function usableBudget(B, T, p) { return Math.min(B, capRate(p) * T); }
+// How an actor fares. Power is a hard constraint: a budget above what the power cap can generate by the deadline
+// cannot be spent in time, so that point is out of reach whatever effort the usable part of it would give.
+function actorReach(a, p) {
+  const Bu = usableBudget(a.B, a.T, p), E = effort(Bu, a.T, p.r, p.lambda, p.D), limited = Bu < a.B;
+  const ok = !limited && E >= p.Estar;
+  const power = limited && effort(a.B, a.T, p.r, p.lambda, p.D) >= p.Estar;        // it would reach with no power cap
+  const deep = !ok && !power && effort(a.B, a.T, p.r, p.lambda) >= p.Estar;        // it would reach with no depth
+  return { Bu, E, ok, power, deep, N: Bu / (p.r * a.T), limited };
+}
+
 function fmtPower(mw) {
   if (!Number.isFinite(mw)) return "";
   if (mw >= 1000) return fmt(mw / 1000) + " GW";
@@ -848,6 +866,11 @@ function depthNow(r) {
 // Cheapest budget that reaches the task by deadline T, at the task's depth.
 function needBudget(T, p) {
   return thresholdBudget(T, p.r, p.lambda, p.Estar, p.D);
+}
+// The same, but Infinity when the power available cannot generate that many tokens by T.
+function minBudget(T, p) {
+  const need = needBudget(T, p);
+  return need <= capRate(p) * T ? need : Infinity;
 }
 
 function params() {
@@ -1133,14 +1156,33 @@ function drawChart(p) {
     return tp;
   };
 
-  // Shaded reachable region: above the curve.
-  if (live.length) {
+  // Power limit: the chips the available power can run generate at most capR tokens an hour, so no budget above
+  // B = capR · T can be spent by deadline T. The reachable region lies under that line, and starts where it meets the threshold.
+  const tA = Math.pow(10, tMin), tB = Math.pow(10, tMax);
+  const capR = capRate(p), capOn = Number.isFinite(capR);
+  const affordable = (T) => needBudget(T, p) <= capR * T;
+  let tFrom = live.length ? live[0] : NaN;   // earliest deadline on the chart with anything in reach
+  if (capOn && live.length && !affordable(tFrom)) {
+    if (!affordable(tB)) tFrom = NaN;
+    else {   // the threshold falls and the limit rises, so they meet once
+      let lo = Math.log10(tFrom), hi = tMax;
+      for (let j = 0; j < 60; j++) { const mid = (lo + hi) / 2; if (affordable(Math.pow(10, mid))) hi = mid; else lo = mid; }
+      tFrom = Math.pow(10, hi);
+    }
+  }
+  $("legendPower").style.display = capOn ? "" : "none";
+
+  // Shaded reachable region: above the curve, and under the power limit when there is one.
+  if (!capOn && live.length) {
     const poly = pts.map(([x, y]) => `${x},${y}`).join(" ") + ` ${px(live[live.length - 1])},${py(top)} ${px(live[0])},${py(top)}`;
+    plot.appendChild(el("polygon", { points: poly, fill: "rgba(15,98,254,0.18)", stroke: "none" }));
+  } else if (capOn && Number.isFinite(tFrom)) {
+    const ts = [tFrom].concat(live.filter(T => T > tFrom));
+    const poly = ts.map(T => `${px(T)},${py(Math.max(needBudget(T, p), bottom))}`).join(" ") + ` ${px(tB)},${py(capR * tB)} ${px(tFrom)},${py(capR * tFrom)}`;
     plot.appendChild(el("polygon", { points: poly, fill: "rgba(15,98,254,0.18)", stroke: "none" }));
   }
 
   // B = rT line (N = 1)
-  const tA = Math.pow(10, tMin), tB = Math.pow(10, tMax);
   plot.appendChild(el("line", { x1: px(tA), y1: py(r * tA), x2: px(tB), y2: py(r * tB), stroke: "#8d8d8d", "stroke-width": 1.5, "stroke-dasharray": "6 5" }));
 
   // Hardware fleets: B = C·T, a diagonal parallel to the one-agent line.
@@ -1206,29 +1248,46 @@ function drawChart(p) {
     plot.appendChild(el("text", { x: right ? wx + 6 : wx - 6, y: H - M.b - 8, "text-anchor": right ? "start" : "end", "font-size": small ? 11 : 12, "font-weight": 600, fill: "#78A9FF", stroke: "#262626", "stroke-width": 4, "paint-order": "stroke" }, `depth limit: ${fmtDur(tWall)}`));
   }
 
-  // Label for the shaded region
-  plot.appendChild(el("text", { x: W - M.r - 10, y: M.t + 22, "text-anchor": "end", "font-size": 14, fill: "#4589FF", "font-weight": 600 }, "within reach"));
+  // The power limit itself, named above the line, outside the region it bounds.
+  if (capOn && capR > 0) {
+    plot.appendChild(el("line", { x1: px(tA), y1: py(capR * tA), x2: px(tB), y2: py(capR * tB), stroke: "#4589FF", "stroke-width": 2, "stroke-dasharray": "9 5" }));
+    const lo = Math.max(tMin, Math.log10(bottom / capR)), hi = Math.min(tMax, Math.log10(top / capR));
+    // Three quarters of the way along the visible stretch, clear of where the fleets cross the threshold, or further right when the name would run off the left edge. Left out if it has no room.
+    const tRoom = Math.pow(10, tMin + (small ? 122 : 136) / (W - M.l - M.r) * (tMax - tMin));
+    const T = Math.max(Math.pow(10, lo + (hi - lo) * 0.75), tRoom);
+    if (hi > lo && py(capR * T) - 6 > M.t + 14) {
+      plot.appendChild(el("text", { x: px(T) - 8, y: py(capR * T) - 6, "text-anchor": "end", "font-size": small ? 11 : 12, "font-weight": 600, fill: "#78A9FF", stroke: "#262626", "stroke-width": 4, "paint-order": "stroke" }, `power limit: ${fmtPower(p.capMW)}`));
+    }
+  }
+
+  // Label for the shaded region: top right, or just under the power limit when that cuts the corner off.
+  {
+    const lx = W - M.r - 10;
+    const tL = Math.pow(10, tMin + (lx - 95 - M.l) / (W - M.l - M.r) * (tMax - tMin));   // deadline at the label's left end
+    const ly = capOn ? Math.max(M.t + 22, py(capR * tL) + 20) : M.t + 22;
+    if (!capOn || (Number.isFinite(tFrom) && tL > tFrom && ly < py(Math.max(needBudget(tL, p), bottom)) - 8))
+      plot.appendChild(el("text", { x: lx, y: ly, "text-anchor": "end", "font-size": 14, fill: "#4589FF", "font-weight": 600 }, "within reach"));
+  }
 
   // Actors
   actors.forEach((a) => {
     if (off(a)) return;
-    const E = effort(a.B, a.T, r, lambda, p.D);
-    const ok = E >= Estar, deep = !ok && effort(a.B, a.T, r, lambda) >= Estar;   // deep: it is the depth that keeps the task out of reach
+    const { E, ok, deep, power, N, Bu, limited } = actorReach(a, p);
     const x = px(a.T), y = py(a.B);
     const grp = el("g", {});
     grp.appendChild(el("circle", { cx: x, cy: y, r: 8, fill: ok ? "#785EF0" : "#DC267F", stroke: a.custom ? "#f4f4f4" : "#262626", "stroke-width": 2 }));   // a light ring marks a point the reader added
     const right = !a.left && x < W - M.r - 215;   // "left" keeps a label clear of a neighbor
     const label = el("text", { "data-px": x, x: right ? x + 13 : x - 13, y: y + 5 + (a.dy || 0), "text-anchor": right ? "start" : "end", "font-size": labelPx, "font-weight": 600, fill: "#f4f4f4", stroke: "#262626", "stroke-width": 4, "paint-order": "stroke" }, a.name);
     grp.appendChild(label);
-    const N = a.B / (r * a.T);
     const html =
       `<b>${esc(a.name)}</b><br>` +
       `<span class="k">${a.note ? "Estimate from published figures" : "Your scenario, not a published figure"}</span><br>` +
       `Budget B: ${fmt(a.B)} tokens${a.usd !== undefined ? " (" + fmtUsd(a.usd) + " at " + fmtUsd(p.price) + "/M)" : ""}<br>Deadline T: ${fmt(a.T)} h<br>` +
+      (limited ? `Power limit: ${fmtPower(p.capMW)} can generate only ${fmt(Bu)} of those tokens by the deadline<br>` : "") +
       `Agents N = B/(rT): ${N < 1 ? fmt(N) + " (<1)" : fmt(N)}<br>` +
       `Effort E: ${fmt(E)} (${fmt(E / Estar)}× E*)<br>` +
-      `Cheapest way to reach by this deadline: ${Number.isFinite(needBudget(a.T, p)) ? fmtUsd(needBudget(a.T, p) * p.price / 1e6) : "not possible"}<br>` +
-      `<span class="${ok ? "yes" : "no"}">${ok ? "Reaches the task" : deep ? "Does not reach the task. It would with no depth: the limit here is " + fmtDur(p.Tmin) : "Does not reach the task"}</span>` +
+      `Cheapest way to reach by this deadline: ${Number.isFinite(minBudget(a.T, p)) ? fmtUsd(minBudget(a.T, p) * p.price / 1e6) : "not possible"}<br>` +
+      `<span class="${ok ? "yes" : "no"}">${ok ? "Reaches the task" : power ? "Out of reach: the power limit cannot generate this budget by the deadline" + (E >= Estar ? ". The tokens it can generate would be enough, at the cost above" : "") : deep ? "Does not reach the task. It would with no depth: the limit here is " + fmtDur(p.Tmin) : "Does not reach the task"}</span>` +
       (a.note ? `<div class="src">${esc(a.note)}<br>Source: ${esc(a.source)}</div>` : "");
     attachTip(grp, a.name, html);
     plot.appendChild(grp);
@@ -1370,20 +1429,18 @@ function update() {
   });
 
   actors.forEach((a, i) => {
-    const N = a.B / (p.r * a.T);
-    const E = effort(a.B, a.T, p.r, p.lambda, p.D);
-    const ok = E >= p.Estar, deep = !ok && effort(a.B, a.T, p.r, p.lambda) >= p.Estar;   // deep: it is the depth that keeps the task out of reach
+    const { E, ok, deep, power, N, Bu } = actorReach(a, p);
     $("B" + i).textContent = fmt(a.B);
     $("N" + i).textContent = N < 1 ? fmt(N) + " (<1)" : fmt(N);
     $("E" + i).textContent = fmt(E);
     $("R" + i).textContent = fmt(E / p.Estar);
-    const need = needBudget(a.T, p);
+    const need = minBudget(a.T, p);
     $("M" + i).textContent = Number.isFinite(need) ? fmtUsd(need * p.price / 1e6) : "not possible";
-    $("S" + i).textContent = fmtSize(largestSize(N >= 1 ? effortWithDepth(p.r * a.T, Math.pow(N, p.lambda), p.dp) : a.B, p.Ebase, p.g), p.g);
+    $("S" + i).textContent = fmtSize(largestSize(N >= 1 ? effortWithDepth(p.r * a.T, Math.pow(N, p.lambda), p.dp) : Bu, p.Ebase, p.g), p.g);
     // Wait until the dollar budget reaches the task, from today's price. Only for points defined in dollars.
     const wait = a.usd !== undefined ? yearsToReach(a.usd, need * p.price0 / 1e6, p.trend) : NaN;
     $("Y" + i).textContent = Number.isNaN(wait) ? "—" : wait === 0 ? "now" : fmtDur(wait * 8760);
-    $("ok" + i).innerHTML = ok ? '<span class="yes">reach</span>' : `<span class="no">${deep ? "depth limit" : "no reach"}</span>`;
+    $("ok" + i).innerHTML = ok ? '<span class="yes">reach</span>' : `<span class="no">${power ? "power limit" : deep ? "depth limit" : "no reach"}</span>`;
     const dot = $("dot" + i);
     dot.style.background = ok ? "#785EF0" : "#DC267F";
   });
