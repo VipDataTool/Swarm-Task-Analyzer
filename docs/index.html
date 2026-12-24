@@ -38,6 +38,8 @@
   * { box-sizing: border-box; }
   body { margin: 0; font: 16px/1.45 "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; color: var(--ink); background: var(--bg); }
   .topbar { display: flex; gap: 16px; align-items: flex-start; padding: 14px 20px; border-bottom: 1px solid var(--line); }
+  .sub a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+  .sub a:hover, .sub a:focus-visible { color: #fff; }
   .topbar h1 { margin: 0 0 2px; font-size: 24px; }
   .sub { margin: 0; color: var(--muted); font-size: 14px; }
   #drawerBtn { flex: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); background: var(--panel); border: 1px solid #525252; border-radius: 4px; padding: 7px 12px; cursor: pointer; white-space: nowrap; }
@@ -151,7 +153,7 @@
   <button id="drawerBtn" type="button" aria-controls="drawer" aria-expanded="true" title="Show or hide the parameters"><span aria-hidden="true">☰</span> Parameters</button>
   <div>
     <h1>Swarm Task Analyzer</h1>
-    <p class="sub">Who can afford a task, given a token budget and a deadline? Based on the swarm-scaling exponent λ from Toby Ord's "Swarm Scaling".</p>
+    <p class="sub">Who can afford a task, given a token budget and a deadline? Based on the swarm-scaling exponent λ from Toby Ord's <a href="https://www.tobyord.com/writing/swarm-scaling" target="_blank" rel="noopener">"Swarm Scaling"</a>.</p>
   </div>
 </header>
 
@@ -357,7 +359,7 @@
         <h3>Task scaling</h3>
         <ul>
           <li>Required effort becomes <code>E* × g(n) / g(n₀)</code>, where g is the chosen growth law and n is the task's size. At the reference size the factor is 1.</li>
-          <li>Each growth law comes with an example problem that has its own depth. The dotted lines are that problem at three sizes, drawn with their own λ down to that depth, so a known method that splits cleanly can sit beside a discovery task that does not.</li>
+          <li>Each growth law comes with an example problem that has its own depth. The dotted lines are that problem at three sizes, chosen to fit the chart's budget range and drawn with their own λ down to that depth, so a known method that splits cleanly can sit beside a discovery task that does not.</li>
         </ul>
 
         <h3>Depth</h3>
@@ -592,35 +594,47 @@ function sizeOf(type, E, k) {
 
 // Familiar problems whose classical cost follows each law. Each has its own depth: the steps that must happen one after
 // another however many agents share the work. `all` marks a problem that is one chain from end to end; otherwise `d` gives the
-// depth in steps from the size n. `marks` are three sizes drawn on the chart as [label, steps]. One step is counted as one
+// depth in steps from the size n. A problem that can be drawn on the chart lists the round `sizes` it may be shown at, its
+// `cost` in steps at a size, and a `label` for a size (`first` is true for the smallest one shown, which carries the full
+// wording). growthMarks picks three of those sizes to fit the chart's budget range. One step is counted as one
 // token, the same convention that derives n₀. These describe textbook algorithms, not how an agent's token use grows.
 const lg2 = Math.log2, factorial = (n) => Math.exp(lgamma(n + 1));
+const range = (a, b, step = 1) => Array.from({ length: Math.floor((b - a) / step) + 1 }, (_, i) => a + i * step);
+const POW10 = range(1, 18).map(j => Math.pow(10, j));
+const num = (n) => Math.round(n).toLocaleString("en-US");
+// A power of ten in words: 10,000, "a million", "10 billion".
+function sizeName(n) {
+  const j = Math.round(Math.log10(n));
+  if (j < 6) return num(n);
+  const word = ["million", "billion", "trillion", "quadrillion", "quintillion"][Math.floor(j / 3) - 2];
+  return (j % 3 === 0 ? "a " : j % 3 === 1 ? "10 " : "100 ") + word;
+}
 const PROBLEMS = {
   const: [{ id: "lookup", name: "Fetching one item", all: true,
     text: "Cost does not depend on size. Example: fetching the item at a known position in a list, or checking whether a number is even by its last digit." }],
   log: [{ id: "bsearch", name: "Binary search", all: true,
-    text: "Each step halves what is left. Example: finding a name in a sorted phone book by opening it in the middle and discarding half each time (binary search). Too cheap to plot: searching a sorted list of a billion names takes about 30 steps." }],
+    text: "Each step halves what is left, as in binary search of a sorted list. Doubling the size adds one step, so the chart barely changes." }],
   lin: [{ id: "max", name: "Largest item in a list", d: (n) => lg2(n),
     text: "Every item is handled once. Example: counting to n, or finding the largest number in an unsorted list.",
-    marks: () => [["largest of a million items", 1e6], ["largest of a billion items", 1e9], ["largest of a trillion items", 1e12]] }],
+    sizes: POW10, cost: (n) => n, label: (n) => `largest of ${sizeName(n)} items` }],
   nlogn: [{ id: "sort", name: "Sorting", d: (n) => lg2(n) * lg2(n),
     text: "Example: sorting a list of n items with an efficient method such as merge sort.",
-    marks: () => [["sort a million items", 1e6 * lg2(1e6)], ["sort a billion items", 1e9 * lg2(1e9)], ["sort a trillion items", 1e12 * lg2(1e12)]] }],
+    sizes: POW10, cost: (n) => n * lg2(n), label: (n) => `sort ${sizeName(n)} items` }],
   quad: [{ id: "pairs", name: "Every pair of items", d: (n) => 2 * lg2(n),
     text: "Every pair is handled. Example: checking a list for duplicates by comparing each item with every other, or multiplying two n-digit numbers by hand.",
-    marks: () => [["compare every pair of 10,000 items", 1e8], ["every pair of 100,000 items", 1e10], ["every pair of a million items", 1e12]] }],
+    sizes: POW10, cost: (n) => n * n, label: (n, first) => `${first ? "compare " : ""}every pair of ${sizeName(n)} items` }],
   cubic: [{ id: "matmul", name: "Matrix multiplication", d: (n) => lg2(n),
     text: "Example: multiplying two n × n matrices the schoolbook way. Fully resolving a turbulent flow also grows roughly with the cube of its Reynolds number.",
-    marks: () => [["multiply two 100 × 100 matrices", 1e6], ["two 1,000 × 1,000 matrices", 1e9], ["two 10,000 × 10,000 matrices", 1e12]] }],
+    sizes: POW10.slice(0, 6), cost: (n) => n * n * n, label: (n, first) => `${first ? "multiply " : ""}two ${num(n)} × ${num(n)} matrices` }],
   poly: [{ id: "groups", name: "Every group of k items", d: (n, g) => g.k * lg2(n),
     text: "Cost grows as a fixed power of size. Example: checking every group of k items out of n, which grows roughly as n^k; faster matrix multiplication grows as about n^2.8.",
-    marks: (g) => Number.isFinite(g.k) ? [[`1,000 items at n^${g.k}`, Math.pow(1e3, g.k)], [`10,000 items at n^${g.k}`, Math.pow(1e4, g.k)], [`100,000 items at n^${g.k}`, Math.pow(1e5, g.k)]] : [] }],
+    sizes: POW10, cost: (n, g) => Math.pow(n, g.k), label: (n, first, g) => `${sizeName(n)} items at n^${g.k}` }],
   exp: [{ id: "key", name: "Guessing a key", d: (n) => n,
     text: "Each extra unit of size doubles the work. Example: trying every subset of n items to find one that adds up to a target, or guessing an n-bit key.",
-    marks: () => [["guess a 20-bit key", Math.pow(2, 20)], ["guess a 30-bit key", Math.pow(2, 30)], ["guess a 40-bit key", Math.pow(2, 40)]] }],
+    sizes: range(8, 64, 8), cost: (n) => Math.pow(2, n), label: (n) => `guess a ${n}-bit key` }],
   fact: [{ id: "routes", name: "Every route through n cities", d: (n) => lgamma(n + 1) / Math.LN2,
     text: "Every ordering is tried. Example: finding the shortest route through n cities by checking every possible order (brute-force travelling salesman).",
-    marks: () => [["best route through 10 cities", factorial(10)], ["through 12 cities", factorial(12)], ["through 15 cities", factorial(15)]] }],
+    sizes: range(5, 20), cost: (n) => factorial(n), label: (n, first) => `${first ? "best route " : ""}through ${n} cities` }],
 };
 const GROWTH_OFF = "Off: the task is the baseline task as it is. Choose a growth law to ask how reach changes with task size.";
 
@@ -630,10 +644,23 @@ function problemDepth(g) {
   return (E) => P.all ? E : Math.max(1, P.d(Math.max(sizeOf(g.type, E, g.k), 2), g));
 }
 
-// The example problem at three sizes, drawn on the chart as reference thresholds: [label, steps].
-// Constant and logarithmic problems cost too few steps to appear on these axes.
-function growthMarks(g) {
-  return g.problem && g.problem.marks ? g.problem.marks(g) : [];
+// The example problem at three sizes, drawn on the chart as reference thresholds: [label, steps]. The sizes come from the
+// chart's own budget range (bMin to bMax, in decades): for each of three heights up the axis, the round size whose cost
+// lands nearest. So a wider or taller chart shows bigger problems. Constant and logarithmic problems cost too few steps
+// to appear on these axes.
+const hasMarks = (g) => !!(g.problem && g.problem.sizes);
+function growthMarks(g, bMin, bMax) {
+  if (!hasMarks(g)) return [];
+  const P = g.problem;
+  const cands = P.sizes.map(n => [n, P.cost(n, g)]).filter(([, E]) => Number.isFinite(E) && E > 0)
+    .map(([n, E]) => [n, E, Math.log10(E)]).filter(([, , l]) => l > bMin && l < bMax);
+  const picked = [];
+  [0.2, 0.45, 0.7].forEach(f => {
+    const target = bMin + f * (bMax - bMin);
+    const best = cands.filter(c => !picked.includes(c)).reduce((a, c) => !a || Math.abs(c[2] - target) < Math.abs(a[2] - target) ? c : a, null);
+    if (best) picked.push(best);
+  });
+  return picked.sort((a, b) => a[1] - b[1]).map(([n, E], i) => [P.label(n, i === 0, g), E]);
 }
 
 // ---------- State ----------
@@ -1126,7 +1153,7 @@ function drawChart(p) {
   // Example problems for the chosen growth law: each drawn as the threshold a task of that effort would have.
   // Keep only those whose curve actually passes through the plot.
   const markDepth = p.g.problem && p.g.ok ? problemDepth(p.g) : () => 0;
-  const marks = growthMarks(p.g).map(([name, E]) => [name, thresholdPts(E, p.markLambda, Math.min(markDepth(E), E))])
+  const marks = growthMarks(p.g, bMin, bMax).map(([name, E]) => [name, thresholdPts(E, p.markLambda, Math.min(markDepth(E), E))])
     .filter(([, mp]) => mp.some(([x, y]) => x >= M.l + 10 && y >= M.t + 18 && y <= H - M.b));
   $("legendMarks").style.display = marks.length ? "" : "none";
   $("legendMarksText").textContent = `example problem, at one token per step (λ = ${p.markLambda.toFixed(2)})`;
@@ -1275,7 +1302,7 @@ function update() {
   depthMatch.textContent = P ? "Example problem's depth" : "Example problem's depth (needs a growth law)";
   $("polyRow").style.display = gt === "poly" ? "" : "none";
   sizeIn.disabled = gt === "none";
-  markLambdaIn.disabled = growthMarks(p.g).length === 0;   // no example lines to draw for this growth law
+  markLambdaIn.disabled = !hasMarks(p.g);   // no example lines to draw for this growth law
   $("markLambdaOut").value = p.markLambda.toFixed(2);
   polyKIn.classList.toggle("bad", gt === "poly" && !Number.isFinite(p.g.k));
   fleetWinIn.classList.toggle("bad", !Number.isFinite(p.fleetWin));
