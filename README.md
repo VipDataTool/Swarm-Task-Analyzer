@@ -19,8 +19,9 @@ budget, a deadline, a fleet of chips, or a power supply.
   10x speedup costs about 3x the compute at λ = 0.68 and 12x at λ = 0.48.
 - **Hardware fleets.** A fleet's budget grows with time, so the chart shows
   how long a given number of chips needs to reach the task.
-- **Power limits.** Available power caps how many chips can run, which puts a
-  floor on the time to reach any task.
+- **Power limits.** Available power caps how many chips can run, and so how
+  many tokens any budget can turn into work by a deadline. The reach region
+  stops at that line, which puts a floor on the time to reach any task.
 - **Token quality (a what-if, 1 by default).** A multiplier for how much one
   token from the model a fleet runs is worth against one token from the
   frontier model behind the reference run. At 0.1, ten fleet tokens do the
@@ -33,17 +34,9 @@ budget, a deadline, a fleet of chips, or a power supply.
   ["The plunging price of thought"](https://epoch.ai/publications/the-plunging-price-of-thought)
   (September 2026): 13× per year on average, 75× for newly reached
   performance and 4.7× two years after it debuts.
-- **Task scaling (a what-if, off by default).** Pick how effort grows with
-  task size, from logarithmic through polynomial to exponential and
-  factorial, and set a size relative to the baseline task. The tables then
-  show the largest task each actor or fleet can reach. Each growth law comes
-  with a familiar example problem, drawn at three sizes as dotted lines, and
-  each problem has its own depth. A million chips reach a linear task thousands of times bigger
-  than eight chips do, but an exponential task only slightly bigger.
 - **Depth (a what-if, off by default).** Set how much of a task must be done
-  in sequence. Picking a growth law sets it to the example problem's depth,
-  which then grows with the task's size; an agent-hour, an agent-day, an
-  agent-week or a typed amount can be chosen instead. One agent has to work through
+  in sequence: an agent-hour, an agent-day, an agent-week or a typed
+  amount. One agent has to work through
   that chain, and λ applies only to the rest. A small swarm barely notices;
   a large one spends most of its time waiting, so each extra agent helps
   less. The threshold bends upward and climbs toward a time no budget can
@@ -84,19 +77,14 @@ drawer.
 | B\*(T) | Affordability threshold | The cheapest budget that reaches the task by deadline T. On the chart, everything above this curve is within reach. Shown per actor as "Min. cost". |
 | C | Capacity | Tokens per hour a hardware fleet produces. |
 | T\* | Time to reach | How long a fleet must run to reach the task. |
-| P | Power cap | The power available to a site. It limits how many chips can run, and so sets the fastest possible time to reach a task. |
+| P | Power cap | The power available to a site. It limits how many chips can run, so no budget above the tokens they generate by the deadline can be spent. That sets the fastest possible time to reach a task. |
 | w | Power per chip | Watts one chip draws, including the rest of its server. |
 | q | Token quality | The worth of one token from the fleet's model, relative to one from the frontier model behind the reference run and Ord's λ. 1 by default, which treats them as equal. Applies to fleets only; budget actors buy frontier tokens. No measured value exists. |
 | | Price trend | How many times cheaper a given level of performance gets each year. Off by default. Epoch AI measures it as the dollar cost of reaching a fixed benchmark score, so it covers cheaper tokens and models needing fewer of them together. Here it lowers the price per token of reference quality. Applies to budget actors only, not to chip rental. |
 | | Reaches in | How long until an actor's dollar budget reaches the task by its deadline, if the price keeps falling at the chosen trend. Counted from today's price. |
-| g(n) | Growth law | How required effort grows with task size n: constant, logarithmic, linear, linearithmic (n log n), quadratic, cubic, polynomial (n^k), exponential (2^n) or factorial (n!). Off by default ("No scaling"); constant means effort does not depend on size. |
-| n | Task size | Set as a multiple of the baseline task, which is size 1. Required effort becomes E\* × g(n) / g(n₀). |
-| n₀ | Reference size | The size of the baseline task. Not typed in: it is the n at which the growth law equals E\*, counting one token as one elementary step. About 34 for exponential growth at the default E\*. Polynomial laws do not need it. |
-| D | Depth | The part of a task's required effort that must be produced one step after another, in single-agent tokens. Off by default. With it, a swarm of N agents takes T = D / r + (E\* − D) / (r · N^λ), so its effort is E = D + (rT − D) · N^λ. It can come from the example problem chosen under task scaling, in which case it grows with task size, or be set as agent-time (hours × r) or a typed value, which are fixed amounts. Never more than E\*. No measured value exists. |
+| D | Depth | The part of a task's required effort that must be produced one step after another, in single-agent tokens. Off by default. With it, a swarm of N agents takes T = D / r + (E\* − D) / (r · N^λ), so its effort is E = D + (rT − D) · N^λ. It is set as agent-time (hours × r) or a typed value. Never more than E\*. No measured value exists. |
 | T<sub>min</sub> | Fastest possible | D / r: the time one agent needs to work through the depth. No budget reaches the task that fast, and the cost climbs without limit as the deadline nears it. For a fleet it is D / (q · r). |
 | | Useful agents | ((E\* − D) / D)^(1/λ): the swarm at which half the time goes on the chain. The task then takes twice its fastest possible time, and no larger swarm can do better than halve that. |
-| | Largest task | The biggest multiple of the baseline task that an actor's effort reaches under the chosen growth law. For fleets, within a time window you set (30 days by default). |
-| | Example problem | The familiar problem that goes with a growth law, such as sorting for n log n. Each has its own depth as a function of size. On the chart it is three dotted lines, one per size, at one token per step. Drawn with its own λ, 1 by default, because running a known method usually splits between agents more cleanly than discovering one. At 1 the line is flat: the cost is the same at any deadline. Each line turns straight up at its depth limit. |
 | | Swarm | Many AI agents working on one task in parallel. |
 | | Dwell time | How long an intrusion runs before it is detected. Used here as a stand-in for an attacker's deadline. |
 | | Estimate | A point built from a published dollar figure and time window, assuming the whole sum is spent on tokens. That is an upper bound, except for the Hobbyist: a subscription usually allows more usage than the same money buys through the API. |
@@ -117,13 +105,9 @@ quality multiplier lets you test other values, but it is a single number:
 real quality varies by task, and a weaker model may not reach a hard task at
 any budget.
 
-Task scaling, depth and token quality are the three parts with no published
-figure behind them. "Size" has
-no agreed measure for real tasks, and how an agent's token use grows with
-size is largely unmeasured. The growth laws and example problems describe
-textbook algorithms, and one token per step is a convention. Read it as a
-way to see how the shape of a problem changes the picture, not as an
-estimate for any real task. The same goes for token quality.
+Depth and token quality are the two parts with no published figure behind
+them. Read them as ways to see how the picture changes, not as estimates for
+any real task.
 
 Depth extends Ord's model and is not part of it. It keeps his λ for the work
 that splits and adds a chain that does not, which makes the effective λ fall
@@ -131,8 +115,7 @@ as a swarm grows. His λ was measured on real runs of 1 to 16 agents, so
 whatever chain those tasks had is already inside it, and adding depth on top
 counts some of it twice. Nobody has measured the depth of a real swarm task,
 and real tasks have no single clean chain: agents can guess ahead, or try
-several next steps at once. The example problems' depths describe textbook
-algorithms at one token per step. A measured run's required effort is
+several next steps at once. A measured run's required effort is
 worked out at the chosen depth, the same way it follows λ and r, so the run
 always sits on its own line. If the whole task is one chain, the run's swarm
 added nothing and its effort is what one agent produced in that time, the
