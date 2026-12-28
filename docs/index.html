@@ -220,7 +220,7 @@
       <div class="row"><input id="depthH" type="range" min="0" max="17" step="1" value="0"><output id="depthHOut">off</output></div>
       <input id="depth" type="text" value="" placeholder="0 (off), or any number of hours" aria-label="Consecutive hours, typed" style="margin-top: 6px">
       <div class="hint kv" id="depthOut"></div>
-      <div class="hint">Depth is the part of a task that must be done one step after another, given as the hours one agent needs to work through it (depth in tokens = hours × r). It is a requirement of the task, like E*, so a forecast does not shorten it. The rest can be shared among agents, so depth sets how many agents are useful. The slider stops at 0.1 hour, 1 hour, 6 hours, then every 12 hours up to a week; type any number of hours in the box.</div>
+      <div class="hint">Depth is the part of a task that must be done one step after another, given as the hours one agent needs to work through it (depth in tokens = hours × r). It is a requirement of the task, like E*, so a forecast does not shorten it: faster agents get through more tokens in those hours, so under a forecast the chain counts for more of today's tokens, and the task with it, while the rest stays as it is. The rest can be shared among agents, so depth sets how many agents are useful. The slider stops at 0.1 hour, 1 hour, 6 hours, then every 12 hours up to a week; type any number of hours in the box.</div>
       </div>
     </details>
     <details class="sec">
@@ -304,6 +304,7 @@
       <select id="powerPreset">
         <option value="">No cap</option>
         <option value="1">1 MW</option>
+        <option value="10">10 MW</option>
         <option value="100">100 MW</option>
         <option value="1000">1,000 MW (a gigawatt-class site)</option>
         <option value="custom">Custom</option>
@@ -344,8 +345,8 @@
         <ul>
           <li>The price of a given performance falls g× per year, split as <code>g = h · a · m</code>: hardware h, algorithms a and the market m.</li>
           <li>After t years, counted in today's tokens: the API price is <code>p₀ / g<sup>t</sup></code>, an agent produces <code>r · a<sup>t</sup></code> tokens an hour, and a chip or a megawatt yields <code>(h · a)<sup>t</sup></code> times as many.</li>
-          <li>E* does not change. Agents are counted as before, N = B / (rT), with both in today's tokens.</li>
-          <li>Depth does not shrink either: it is a number of consecutive hours, so the fastest possible time stays at D / r however fast agents get. Faster agents fit more of E* into those hours, so the chain becomes a larger share of it.</li>
+          <li>E* does not change for a task with no depth. Agents are counted as before, N = B / (rT), with both in today's tokens.</li>
+          <li>Depth does not shrink: it is a number of consecutive hours, so the fastest possible time stays put however fast agents get. Counted in today's tokens the chain grows with r, to <code>D = hours · r · a<sup>t</sup></code>, while the part that splits, E* − D today, stays as it is. So a task with depth needs more of today's tokens than its E*, and the chain is a larger share of them. A complexity class's span follows the same rule.</li>
         </ul>
 
         <h3>Depth</h3>
@@ -387,7 +388,7 @@
           <span><span class="sw" style="border-top: 2px dashed #FFB000"></span>threshold of a task that is not the baseline</span>
           <span><span class="sw" style="border-top: 2px solid #FE6100"></span>hardware fleet (B = C · T)</span>
           <span><span class="dot" style="background: #FE6100; border-radius: 0"></span>example fleet reaches the task</span>
-          <span><span class="dot" style="background: #FFB000; border-radius: 0"></span>frontier lab's announced chips</span>
+          <span><span class="dot" style="background: #262626; border: 2px solid #FFB000; border-radius: 0"></span>frontier lab's announced chips: hollow, where the model has them reach the task (not data)</span>
           <span id="legendDepth" style="display: none"><span class="sw" style="border-left: 2px dotted var(--curve); width: 8px; height: 12px"></span>task minimum: the fastest the task can be done, however large the budget; the threshold climbs toward it and never crosses</span>
           <span id="legendPower" style="display: none"><span class="sw" style="border-top: 2px dashed var(--curve)"></span>power limit: the most tokens the available power can generate by each deadline</span>
           <span><span class="dot mine" style="background: var(--reach); margin-left: 2px"></span>your scenario (not data)</span>
@@ -408,7 +409,7 @@
         <div style="overflow-x: auto"><table>
           <thead>
             <tr class="grp"><th colspan="7">Published figures</th><th colspan="6" class="calc0">Computed by the model at the current settings</th></tr>
-            <tr><th class="pickh" title="Tick to draw this row on the chart. Unticking hides its point, label and line; the row and its numbers stay.">Chart</th><th class="pickh" title="The baseline task: the one actors and fleets are judged against, drawn as the blue line. Exactly one, or none when E* is typed under Parameters.">Baseline</th><th style="text-align: left" title="The task, and the run that measured it">Task</th><th title="Agents in the published run">Agents</th><th title="Tokens the published run used">Tokens</th><th title="How long the published run took">Duration</th><th title="What the published run cost">Cost</th><th class="calc0" title="Required effort: what the run achieved, in the tokens a single agent would need to do the same work, at the current λ and r. For a task you add, the value you typed.">Required effort E*</th><th title="This task's required effort as a multiple of the baseline task's">× baseline</th><th title="How long one agent working alone would need: E* / r">One agent alone</th><th title="The cheapest possible cost of the task, with no deadline: E* tokens at the token price under Parameters">Cost with no deadline</th><th title="The time no budget can beat: this task's depth D / r, at the depth set under Parameters. The cost climbs without limit as the deadline nears it. A dash while depth is off.">Fastest possible</th><th title="The swarm at which half the time goes on the sequential chain: ((E* − D) / D)^(1/λ) agents. The task then takes twice its fastest possible time, and no larger swarm can do better than halve that. A dash while depth is off.">Useful agents</th></tr>
+            <tr><th class="pickh" title="Tick to draw this row on the chart. Unticking hides its point, label and line; the row and its numbers stay.">Chart</th><th class="pickh" title="The baseline task: the one actors and fleets are judged against, drawn as the blue line. Exactly one, or none when E* is typed under Parameters.">Baseline</th><th style="text-align: left" title="The task, and the run that measured it">Task</th><th title="Agents in the published run">Agents</th><th title="Tokens the published run used">Tokens</th><th title="How long the published run took">Duration</th><th title="What the published run cost">Cost</th><th class="calc0" title="Required effort: what the run achieved, in the tokens a single agent would need to do the same work, at the current λ and r. For a task you add, the value you typed. With depth on under a forecast, it includes the chain at the forecast rate.">Required effort E*</th><th title="This task's required effort as a multiple of the baseline task's">× baseline</th><th title="How long one agent working alone would need: E* / r">One agent alone</th><th title="The cheapest possible cost of the task, with no deadline: E* tokens at the token price under Parameters">Cost with no deadline</th><th title="The time no budget can beat: this task's depth D / r, at the depth set under Parameters. The cost climbs without limit as the deadline nears it. A dash while depth is off.">Fastest possible</th><th title="The swarm at which half the time goes on the sequential chain: ((E* − D) / D)^(1/λ) agents. The task then takes twice its fastest possible time, and no larger swarm can do better than halve that. A dash while depth is off.">Useful agents</th></tr>
           </thead>
           <tbody id="taskRows"></tbody>
         </table></div>
@@ -434,7 +435,7 @@
     <details class="card data" open>
       <summary>Hardware fleets <span class="badge">DATA</span></summary>
       <div class="body">
-        <div class="note" style="margin: 0 0 8px">Yellow squares on the chart are frontier labs' announced chip counts. Orange squares are two round sizes for scale, not real fleets. Every chip is treated as the chip chosen under Parameters.</div>
+        <div class="note" style="margin: 0 0 8px">Hollow yellow squares on the chart are frontier labs' announced chip counts: the count is published, but where a square sits is the model's estimate of when those chips reach the task, so it moves with the settings. Orange squares are two round sizes for scale, not real fleets. Every chip is treated as the chip chosen under Parameters.</div>
         <div style="overflow-x: auto"><table>
           <thead>
             <tr class="grp"><th colspan="3">Published figures</th><th colspan="6" class="calc0">Computed by the model at the current settings</th></tr>
@@ -481,15 +482,17 @@ function speedupCost(k, lambda) {
 }
 
 // ---------- Depth ----------
-// Depth: the tokens of a task that must be produced one after another. dp.kind is "off" or "fixed" with dp.D tokens.
-// Never more than the effort itself.
-function depthFor(E, dp) {
-  let D;
-  switch (dp.kind) {
-    case "fixed": D = dp.D; break;
-    default:      return 0;
-  }
-  return Math.min(D, E);
+// Depth is a chain one agent must work through, set in consecutive hours: dp.kind is "off", or "fixed" with dp.hours.
+// Today, at rate r0, the chain is D0 = hours × r0 tokens of the task's effort E0, and never more than E0. Faster
+// agents do not shorten those hours, so at a forecast rate r the chain is D = (D0 / r0) × r of today's tokens. The
+// rest of the task, E0 − D0, is the part that splits, and it stays as it is. So the task as drawn needs
+// E = E0 − D0 + D: E0 today, and more under a forecast. The task minimum, D / r, never moves.
+// The complexity classes follow the same rule with their own spans (classStats).
+function atDepth(E0, dp, r0, r) {
+  const D0 = dp.kind === "fixed" ? Math.min(dp.hours * r0, E0) : 0;
+  if (r === r0 || !(D0 > 0)) return { E: E0, D: D0, Tmin: D0 / r0 };   // today, or no chain: the task exactly as measured
+  const D = D0 / r0 * r;
+  return { E: E0 - D0 + D, D, Tmin: D0 / r0 };
 }
 
 // Swarm size at which half of the finishing time goes on the chain. The task then takes twice its fastest possible time,
@@ -541,13 +544,13 @@ function usefulPoint(E, D, r, lambda) {
 // c = E*_run / n* tokens of today's work. A class of size n then needs W = c · g(n) tokens in total, and has a chain of
 // c · S(n) tokens: S(n) · c / r0 consecutive hours, a task minimum that, like Depth, a forecast does not shorten.
 const LG = Math.log2;
-const CLASSES = [
+const CLASSES = [   // tiny: the label on a phone-width chart
   { name: "Map", desc: "independent pieces", work: "n", span: "1", g: n => n, S: n => 1 },
   { name: "Reduction", desc: "combining up a tree", work: "n", span: "log n", g: n => n, S: n => LG(n) },
-  { name: "Parallel sort", desc: "merge sort", work: "n log n", span: "log² n", g: n => n * LG(n), S: n => LG(n) * LG(n) },
-  { name: "Matrix work", desc: "dense products", work: "n^1.5", span: "log n", g: n => Math.pow(n, 1.5), S: n => LG(n) },
-  { name: "Dynamic programming", desc: "a wavefront over an n × n table", work: "n²", span: "n", g: n => n * n, S: n => n },
-  { name: "Sequential chain", desc: "each step needs the last", work: "n", span: "n", g: n => n, S: n => n },
+  { name: "Parallel sort", tiny: "Sort", desc: "merge sort", work: "n log n", span: "log² n", g: n => n * LG(n), S: n => LG(n) * LG(n) },
+  { name: "Matrix work", tiny: "Matrix", desc: "dense products", work: "n^1.5", span: "log n", g: n => Math.pow(n, 1.5), S: n => LG(n) },
+  { name: "Dynamic programming", tiny: "Dyn. prog.", desc: "a wavefront over an n × n table", work: "n²", span: "n", g: n => n * n, S: n => n },
+  { name: "Sequential chain", tiny: "Chain", desc: "each step needs the last", work: "n", span: "n", g: n => n, S: n => n },
 ];
 const CLASS_COLOR = "#3DDBD9";
 // Work, span hours and the bend (useful-agents point) of each ticked class at size multiple k, or [] when off.
@@ -556,10 +559,10 @@ function classStats(p, k) {
   if (!(k > 0) || !tk || !Number.isFinite(p.r0)) return [];
   const Erun = taskE(tk, p.r0, p.lambda), c = Erun / tk.size, n = k * tk.size;
   return CLASSES.map((cl, i) => {
-    // The span is fixed in consecutive hours, so a forecast does not shorten it: in tokens it grows with r.
-    // The rest of the work, the part that splits, stays in today's tokens. Today W is c · g(n) as before.
-    const W0 = c * cl.g(n), D0 = Math.min(c * cl.S(n), W0), hours = D0 / p.r0, D = hours * p.r, W = W0 - D0 + D;
-    return { cl, i, on: cl.on !== false, W, Erun, hours, D, Tmin: D / p.r, u: usefulPoint(W, D, p.r, p.lambda), c, n };
+    // The span is a chain like Depth (atDepth): fixed in consecutive hours, so under a forecast its tokens grow with r
+    // while the part that splits stays in today's tokens. Today W is c · g(n).
+    const at = atDepth(c * cl.g(n), { kind: "fixed", hours: c * cl.S(n) / p.r0 }, p.r0, p.r), W = at.E, D = at.D;
+    return { cl, i, on: cl.on !== false, W, Erun, hours: at.Tmin, D, Tmin: at.Tmin, u: usefulPoint(W, D, p.r, p.lambda), c, n };
   });
 }
 
@@ -604,7 +607,7 @@ function actorReach(a, p) {
   const Bu = usableBudget(a.B, a.T, p), E = effort(Bu, a.T, p.r, p.lambda, p.D), limited = Bu < a.B;
   const ok = !limited && E >= p.Estar;
   const power = limited && effort(a.B, a.T, p.r, p.lambda, p.D) >= p.Estar;        // it would reach with no power cap
-  const deep = !ok && !power && effort(a.B, a.T, p.r, p.lambda) >= p.Estar;        // it would reach with no depth
+  const deep = !ok && !power && effort(a.B, a.T, p.r, p.lambda) >= p.Estar0;       // it would reach with no depth
   return { Bu, E, ok, power, deep, N: Bu / (p.r * a.T), limited };
 }
 
@@ -643,9 +646,8 @@ function yearsToReach(a, p) {
 // The settings as they would be t years from today, under the same forecast.
 function paramsAt(p, t) {
   const fc = p.fc, fa = Math.pow(fc.algo, t);
-  const r = p.r0 * fa, dp = p.dp.kind === "fixed" ? { ...p.dp, D: p.dp.hours * r } : p.dp;   // depth stays in hours (see params)
-  const D = depthFor(p.Estar, dp);
-  return { ...p, years: t, r, dp, D, Tmin: D / r, price: fc.base / Math.pow(fc.trend, t), fhw: Math.pow(fc.hw * fc.algo, t) };
+  const r = p.r0 * fa, at = atDepth(p.Estar0, p.dp, p.r0, r);   // depth stays in hours (see atDepth)
+  return { ...p, years: t, r, Estar: at.E, D: at.D, Tmin: at.Tmin, price: fc.base / Math.pow(fc.trend, t), fhw: Math.pow(fc.hw * fc.algo, t) };
 }
 
 const $ = (id) => document.getElementById(id);
@@ -715,14 +717,14 @@ function refreshBudgets() {
   });
 }
 
-// The depth setting: consecutive hours of one agent's work, so depth in tokens is hours × r. Empty or 0 means off.
+// The depth setting: consecutive hours of one agent's work (atDepth turns them into tokens). Empty or 0 means off.
 function depthSpec(r) {
   const typed = depthIn.value.trim();
   if (typed === "") return { kind: "off" };
   const h = parseNum(typed);
   if (!(h >= 0)) return { kind: "off", bad: true };
   if (h === 0 || !Number.isFinite(r)) return { kind: "off" };
-  return { kind: "fixed", D: r * h, hours: h };
+  return { kind: "fixed", hours: h };
 }
 
 
@@ -737,14 +739,15 @@ function minBudget(T, p) {
 }
 
 function params() {
-  const Estar = parseNum(estarIn.value), fc = forecast();
+  const Estar0 = parseNum(estarIn.value), fc = forecast();   // E* as set: the task's effort today
   const r0 = parseNum(rateIn.value);                        // r0: today's rate, which fixes E* in today's tokens
   const r = r0 * fc.fa;                                     // what an agent produces per hour in the forecast year, in today's tokens
   // Depth is a requirement of the task in consecutive hours: faster agents do more work in those hours, but cannot
-  // shorten them. So the chain is hours × r at the forecast year's rate, and the fastest possible time stays put.
-  const dp = depthSpec(r);
-  const D = Number.isFinite(Estar) ? depthFor(Estar, dp) : 0;   // depth of the task as drawn; 0 when off
-  return { lambda: Number(lambdaIn.value), Estar, r, r0, dp, D, Tmin: D / r, price: fc.price, price0: fc.base, trend: fc.trend, years: fc.years, trendBad: fc.bad,
+  // shorten them. So the chain is hours × r at the forecast year's rate, the fastest possible time stays put, and
+  // the task as drawn needs Estar: Estar0 with its chain counted at that rate (atDepth). The two are equal today.
+  const dp = depthSpec(r0);
+  const at = Number.isFinite(Estar0) ? atDepth(Estar0, dp, r0, r) : { E: Estar0, D: 0, Tmin: 0 };
+  return { lambda: Number(lambdaIn.value), Estar: at.E, Estar0, r, r0, dp, D: at.D, Tmin: at.Tmin, price: fc.price, price0: fc.base, trend: fc.trend, years: fc.years, trendBad: fc.bad,
            fc, fhw: fc.fhw, cxK: Number($("cxSize").value) || 0,
            tps: parseNum(tpsIn.value), quality: parseNum(qualityIn.value), chipPrice: parseNum(chipPriceIn.value), rent: parseNum(rentIn.value),
            chipW: parseNum(chipWIn.value), capMW: powerCapIn.value.trim() === "" ? Infinity : parseNum(powerCapIn.value) };
@@ -943,7 +946,7 @@ function drawChart(p) {
   tasks.forEach(tk => {
     if (off(tk)) return;
     if (tk.custom) { Bs.push(tk.E); return; }
-    const E = taskE(tk, p.r0, lambda), u = usefulPoint(E, depthFor(E, p.dp), r, lambda);
+    const at = atDepth(taskE(tk, p.r0, lambda), p.dp, p.r0, r), u = usefulPoint(at.E, at.D, r, lambda);
     if (u) { Ts.push(u.T); Bs.push(u.B); } else { Ts.push(tk.T); Bs.push(tk.B); }   // with depth the run is drawn at its useful-agents point
   });
   const fstats = fleets.map(f => fleetStats(f, p));
@@ -1066,17 +1069,22 @@ function drawChart(p) {
   });
 
   // Complexity classes: teal dash-dot curves, each with its own floor (work) and task minimum (span), and a ring at
-  // its bend, where its useful agents run out. Curves beyond the axes are clipped rather than stretching them.
+  // its bend, where its useful agents run out. Curves beyond the axes are clipped rather than stretching them. A bend
+  // beyond the axes takes its ring with it, so the name goes on the curve where it comes into view; a curve with
+  // nothing in view is noted in the drawer instead (cxOff).
+  const cxOff = new Set();
   classStats(p, p.cxK).forEach(st => {
     if (!st.on) return;
     const tp = thresholdPts(st.W, lambda, st.D);
-    if (!tp.length) return;
-    plot.appendChild(el("polyline", { points: tp.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" "), fill: "none", stroke: CLASS_COLOR, "stroke-width": 1.5, "stroke-dasharray": "8 3 2 3", opacity: 0.9 }));
     const u = st.u || { N: 1, T: st.W / r, B: st.W };
-    const x = px(u.T), y = py(u.B), grp = el("g", {});
-    grp.appendChild(el("circle", { cx: x, cy: y, r: 5, fill: "#262626", stroke: CLASS_COLOR, "stroke-width": 2 }));
+    const bx = px(u.T), by = py(u.B), atBend = bx >= M.l && bx <= W - M.r && by >= M.t && by <= H - M.b;
+    const seen = atBend ? [bx, by] : tp.find(([qx, qy]) => qx >= M.l + 10 && qx <= W - M.r - 10 && qy >= M.t + 18 && qy <= H - M.b - 6);
+    if (!seen) { cxOff.add(st.i); return; }
+    plot.appendChild(el("polyline", { points: tp.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" "), fill: "none", stroke: CLASS_COLOR, "stroke-width": 1.5, "stroke-dasharray": "8 3 2 3", opacity: 0.9 }));
+    const [x, y] = seen, grp = el("g", {}), gap = atBend ? 9 : 6;
+    if (atBend) grp.appendChild(el("circle", { cx: x, cy: y, r: 5, fill: "#262626", stroke: CLASS_COLOR, "stroke-width": 2 }));
     const right = x < W - M.r - 150;
-    grp.appendChild(el("text", { "data-px": x, x: right ? x + 9 : x - 9, y: y - 7, "text-anchor": right ? "start" : "end", "font-size": small ? 10 : 12, "font-weight": 600, fill: CLASS_COLOR, stroke: "#262626", "stroke-width": 4, "paint-order": "stroke" }, st.cl.name));
+    grp.appendChild(el("text", { "data-px": x, "data-py": y, "data-rank": 2, x: right ? x + gap : x - gap, y: y - (atBend ? 7 : 5), "text-anchor": right ? "start" : "end", "font-size": small ? 10 : 12, "font-weight": 600, fill: CLASS_COLOR, stroke: "#262626", "stroke-width": 4, "paint-order": "stroke" }, small && st.cl.tiny || st.cl.name));
     attachTip(grp, st.cl.name,
       `<b>${esc(st.cl.name)}</b>: ${esc(st.cl.desc)}<br><span class="k">Complexity class, calibrated on the C compiler (not data)</span><br>` +
       `Size: ${fmt(st.n)} steps (${fmt(p.cxK)}× the compiler's lines), at ${fmt(st.c)} tokens a step<br>` +
@@ -1089,9 +1097,9 @@ function drawChart(p) {
   // Thresholds of the tasks that are not the baseline: dashed lines, so tasks can be compared on one chart.
   tasks.forEach((tk, i) => {
     if (i === activeTask || off(tk)) return;
-    const E = taskE(tk, p.r0, lambda);
-    if (!Number.isFinite(E)) return;
-    const tp = thresholdPts(E, lambda, depthFor(E, p.dp));
+    const E0 = taskE(tk, p.r0, lambda);
+    if (!Number.isFinite(E0)) return;
+    const dep = atDepth(E0, p.dp, p.r0, r), tp = thresholdPts(dep.E, lambda, dep.D);
     if (!tp.length) return;
     plot.appendChild(el("polyline", { points: tp.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" "), fill: "none", stroke: tk.custom ? "#f4f4f4" : REAL, "stroke-width": 1.5, "stroke-dasharray": "7 4", opacity: 0.8 }));
     if (!tk.custom) return;   // a measured run is labelled at its diamond; a typed task has no point, so label its line
@@ -1111,11 +1119,13 @@ function drawChart(p) {
   plot.appendChild(el("path", { d, fill: "none", stroke: "#4589FF", "stroke-width": 3 }));
 
   // Name the blue line, clear of its task minimum. The task behind it is already named at its own data point.
+  let baseName = null;
+  const baseFrom = walled ? px(tWall) + 30 : M.l + 12;
   {
-    const from = walled ? px(tWall) + 30 : M.l + 12;
+    const from = baseFrom;
     const at = pts.find(([x, y]) => x >= from && y >= M.t + 26 && y <= H - M.b - 8) || pts.find(([x, y]) => x >= M.l + 12 && y >= M.t + 26 && y <= H - M.b - 8);
     const right = at && at[0] < W - M.r - 110;   // near the right edge the name goes to the left of its point
-    if (at) plot.appendChild(el("text", { x: right ? at[0] + 4 : at[0] - 6, y: at[1] + (small ? 17 : -9), "text-anchor": right ? "start" : "end", "font-size": small ? 11 : 13, "font-weight": 600, fill: "#78A9FF", stroke: "#262626", "stroke-width": 4, "paint-order": "stroke" }, "Baseline task"));
+    if (at) baseName = plot.appendChild(el("text", { x: right ? at[0] + 4 : at[0] - 6, y: at[1] + (small ? 17 : -9), "text-anchor": right ? "start" : "end", "font-size": small ? 11 : 13, "font-weight": 600, fill: "#78A9FF", stroke: "#262626", "stroke-width": 4, "paint-order": "stroke" }, "Baseline task"));
   }
 
   // The task minimum itself: a faint line the threshold climbs toward, named at the time axis where nothing else is drawn.
@@ -1154,7 +1164,7 @@ function drawChart(p) {
     const grp = el("g", {});
     grp.appendChild(el("circle", { cx: x, cy: y, r: 8, fill: ok ? "#785EF0" : "#DC267F", stroke: a.custom ? "#f4f4f4" : "#262626", "stroke-width": 2 }));   // a light ring marks a point the reader added
     const right = !a.left && x < W - M.r - 215;   // "left" keeps a label clear of a neighbor
-    const label = el("text", { "data-px": x, x: right ? x + 13 : x - 13, y: y + 5 + (a.dy || 0), "text-anchor": right ? "start" : "end", "font-size": labelPx, "font-weight": 600, fill: "#f4f4f4", stroke: "#262626", "stroke-width": 4, "paint-order": "stroke" }, a.name);
+    const label = el("text", { "data-px": x, "data-py": y, "data-rank": 0, x: right ? x + 13 : x - 13, y: y + 5 + (a.dy || 0), "text-anchor": right ? "start" : "end", "font-size": labelPx, "font-weight": 600, fill: "#f4f4f4", stroke: "#262626", "stroke-width": 4, "paint-order": "stroke" }, a.name);
     grp.appendChild(label);
     const html =
       `<b>${esc(a.name)}</b><br>` +
@@ -1176,7 +1186,7 @@ function drawChart(p) {
   // task like an actor: outside the shaded region it is drawn in the does-not-reach colour.
   tasks.forEach((tk, i) => {
     if (tk.custom || off(tk)) return;
-    const E = taskE(tk, p.r0, lambda), D = depthFor(E, p.dp);
+    const E0 = taskE(tk, p.r0, lambda), { E, D } = atDepth(E0, p.dp, p.r0, r);   // E0: the run's effort; E: with its chain at the forecast rate
     const u = usefulPoint(E, D, r, lambda);
     const at = u ? { B: u.B, T: u.T, N: u.N } : { B: tk.B, T: tk.T, N: tk.B / (r * tk.T) };
     const x = px(at.T), y = py(at.B), k = 10;
@@ -1186,11 +1196,11 @@ function drawChart(p) {
     grp.appendChild(el("polygon", { points: `${x},${y - k} ${x + k},${y} ${x},${y + k} ${x - k},${y}`,
       fill: u ? "#262626" : col, stroke: u ? col : i === activeTask ? "#4589FF" : "#262626", "stroke-width": u ? 2.5 : 2 }));
     const right = x < W - M.r - 215;
-    grp.appendChild(el("text", { "data-px": x, x: right ? x + 13 : x - 13, y: y + 5 + (tk.dy || 0), "text-anchor": right ? "start" : "end", "font-size": labelPx, "font-weight": 600, fill: REAL, stroke: "#262626", "stroke-width": 4, "paint-order": "stroke" }, small && tk.tiny || tk.name));
+    grp.appendChild(el("text", { "data-px": x, "data-py": y, "data-rank": 0, x: right ? x + 13 : x - 13, y: y + 5 + (tk.dy || 0), "text-anchor": right ? "start" : "end", "font-size": labelPx, "font-weight": 600, fill: REAL, stroke: "#262626", "stroke-width": 4, "paint-order": "stroke" }, small && tk.tiny || tk.name));
     const where = `<br><span class="${rr.ok ? "yes" : "no"}">${rr.ok ? "Inside the shaded region: reaches the baseline task" : rr.power ? "Outside the shaded region: the power limit cannot generate this budget by this time" : rr.deep ? "Outside the shaded region: too little time for the depth set under Parameters" : "Outside the shaded region: does not reach the baseline task"}</span>`;
     const html = u
       ? `<b>${esc(tk.name)}, with depth</b><br><span class="k">The measured task with the depth set under Parameters (not data)</span><br>` +
-        `Required effort E*: ${fmt(E)}, fixed by the run (${fmt(E / Estar)}× the baseline task)<br>Depth: ${fmt(p.dp.hours)} h of one agent's work (${fmt(D)} tokens)<br>` +
+        `Required effort E*: ${fmt(E0)}, fixed by the run` + (E !== E0 ? `; ${fmt(E)} with its chain worked at the forecast rate` : "") + ` (${fmt(E / Estar)}× the baseline task)<br>Depth: ${fmt(p.dp.hours)} h of one agent's work (${fmt(D)} tokens)<br>` +
         `Useful agents: ${fmt(u.N)}<br>Time: ${fmtDur(u.T)}${u.N > 1 ? ", twice the fastest possible" : ""}<br>Tokens: ${fmt(u.B)} (${fmt(u.B / tk.B)}× the run)<br>` +
         `Cost: ${fmtUsd(u.B * p.price / 1e6)}<br>` +
         (u.N > 1 ? "Half the time goes on the chain and half on the shared work. More agents cost more and at most halve the time." : "Even one agent spends half its time or more on the chain, so a swarm does not help.") +
@@ -1214,11 +1224,15 @@ function drawChart(p) {
     const x = px(st.Tstar), y = py(st.Bstar);
     const grp = el("g", {});
     const col = f.real ? REAL : FLEET, dy = f.real ? (f.dy || 0) : 0, dx = f.real ? (f.dx || 0) : 0;   // offsets keep clustered lab labels apart
-    grp.appendChild(el("rect", { x: x - 7, y: y - 7, width: 14, height: 14, fill: col, stroke: f.custom ? "#f4f4f4" : "#262626", "stroke-width": 2 }));
+    // A lab's chip count is published, but this point is the model's estimate of where those chips reach the task, and it
+    // moves with every setting. So it is drawn hollow, like the other points that are not data; a solid point is a
+    // published value sitting where it was measured.
+    grp.appendChild(el("rect", f.real ? { x: x - 6.5, y: y - 6.5, width: 13, height: 13, fill: "#262626", stroke: col, "stroke-width": 2.5 }
+                                      : { x: x - 7, y: y - 7, width: 14, height: 14, fill: col, stroke: f.custom ? "#f4f4f4" : "#262626", "stroke-width": 2 }));
     const right = !f.real && !f.left && x < W - M.r - 200;   // lab labels sit to the left, where the chart is empty
-    grp.appendChild(el("text", { "data-px": x, x: right ? x + 13 : x - 13 - dx, y: y + 5 + dy, "text-anchor": right ? "start" : "end", "font-size": labelPx - 1, "font-weight": 600, fill: col, stroke: "#262626", "stroke-width": 4, "paint-order": "stroke" }, `${small && f.tiny || f.short || f.name}: ${fmtDur(st.Tstar)}`));
+    grp.appendChild(el("text", { "data-px": x, "data-py": y, "data-rank": 1, x: right ? x + 13 : x - 13 - dx, y: y + 5 + dy, "text-anchor": right ? "start" : "end", "font-size": labelPx - 1, "font-weight": 600, fill: col, stroke: "#262626", "stroke-width": 4, "paint-order": "stroke" }, small ? f.tiny || f.short || f.name : `${f.short || f.name}: ${fmtDur(st.Tstar)}`));   // a phone has room for the name only; the time is in the tooltip and the table
     const html =
-      `<b>${esc(f.name)}</b><br><span class="k">${f.real ? "Frontier lab, announced chip count" : f.custom ? "Your scenario, not a published figure" : "Example hardware fleet"}</span><br>` +
+      `<b>${esc(f.name)}</b><br><span class="k">${f.real ? "Frontier lab, announced chip count. The point is the model's estimate, not data" : f.custom ? "Your scenario, not a published figure" : "Example hardware fleet"}</span><br>` +
       `Chips: ${fmt(f.chips)}` + (Number.isFinite(p.chipPrice) ? ` (${fmtUsd(f.chips * p.chipPrice)} to buy)` : "") + `<br>` +
       `Capacity C: ${fmt(st.C)} tokens/hour<br>` +
       `Agents N = C/r: ${st.N < 1 ? fmt(st.N) + " (<1)" : fmt(st.N)}<br>` +
@@ -1242,26 +1256,55 @@ function drawChart(p) {
     else t.setAttribute("x", Number(t.getAttribute("x")) + (toRight ? lo - bb.x : hi - bb.x - bb.width));
   });
 
-  // Keep labels clear of each other and of every marker and line label: each point label, taken top to bottom, moves
-  // up or down by the least that clears what is already placed.
-  const placed = [...plot.querySelectorAll("rect, circle, polygon, text:not([data-px])")].map(e => e.getBBox())
-    .filter(b => b.width && b.width < 40 && b.height < 40 || false)
-    .concat([...plot.querySelectorAll("text:not([data-px])")].map(e => e.getBBox()).filter(b => b.width >= 40));
-  const hits = (b) => placed.find(q => b.x < q.x + q.width && q.x < b.x + b.width && b.y < q.y + q.height && q.y < b.y + b.height);
-  [...plot.querySelectorAll("text[data-px]")].map(t => ({ t, bb: t.getBBox() })).filter(o => o.bb.width)
-    .sort((a, b) => a.bb.y - b.bb.y).forEach(({ t, bb }) => {
-      let best = 0;
+  // Keep labels clear of each other and of every marker and line label. Labels are placed in order of standing:
+  // actors and measured tasks, then fleets, then complexity classes, top to bottom within each. One that collides takes
+  // the nearest free spot: a little up or down, the other side of its point, directly above or below it, then further
+  // up or down. With no free spot it stays where it was put. A class name beside its ring is left off instead, and
+  // also when its nearest free spot is too far away to read as its own: the ring still opens its details, and the
+  // drawer lists every class.
+  const over = (b, q) => b.x < q.x + q.width && q.x < b.x + b.width && b.y < q.y + q.height && q.y < b.y + b.height;
+  const marks = [...plot.querySelectorAll("rect, circle, polygon")].map(e => e.getBBox()).filter(b => b.width && b.width < 40 && b.height < 40);
+  // The blue line's name keeps its place unless a marker sits on it. Then it gives way and is placed last (below).
+  const yields = !!baseName && marks.some(q => over(baseName.getBBox(), q));
+  const placed = marks.concat([...plot.querySelectorAll("text:not([data-px])")].filter(e => !(yields && e === baseName)).map(e => e.getBBox()).filter(b => b.width));
+  const hits = (b) => placed.find(q => over(b, q));
+  const inPlot = (b) => b.x >= lo && b.x + b.width <= hi && b.y >= M.t && b.y + b.height <= H - M.b;
+  [...plot.querySelectorAll("text[data-px]")].map(t => ({ t, bb: t.getBBox(), rank: Number(t.getAttribute("data-rank")) })).filter(o => o.bb.width)
+    .sort((a, b) => a.rank - b.rank || a.bb.y - b.bb.y).forEach(({ t, bb, rank }) => {
+      const cx = Number(t.getAttribute("data-px")), cy = Number(t.getAttribute("data-py"));
+      let b = bb;
       if (hits(bb)) {
-        for (let k = 1; k <= 40; k++) {
-          const d = Math.ceil(k / 2) * 3 * (k % 2 ? 1 : -1);
-          const b = { x: bb.x, y: bb.y + d, width: bb.width, height: bb.height };
-          if (b.y >= M.t && b.y + b.height <= H - M.b && !hits(b)) { best = d; break; }
-        }
+        const box = (x, y) => ({ x, y, width: bb.width, height: bb.height });
+        const flipX = 2 * cx - bb.x - bb.width, midX = cx - bb.width / 2, tries = [];   // each a cost in pixels and a box
+        for (let k = 1; k <= 20; k++) for (const d of [3 * k, -3 * k]) tries.push([3 * k, box(bb.x, bb.y + d)], [3 * k + 12, box(flipX, bb.y + d)]);
+        tries.push([12, box(flipX, bb.y)], [14, box(midX, cy - 12 - bb.height)], [14, box(midX, cy + 12)]);
+        const ringed = rank === 2 && t.parentNode.querySelector("circle");
+        const free = tries.sort((p1, p2) => p1[0] - p2[0]).find(([cost, q]) => (!ringed || cost <= 24) && inPlot(q) && !hits(q));
+        if (free) {
+          b = free[1];
+          if (b.x !== bb.x) { t.setAttribute("text-anchor", "start"); t.setAttribute("x", b.x); }
+          if (b.y !== bb.y) t.setAttribute("y", Number(t.getAttribute("y")) + b.y - bb.y);
+        } else if (ringed) { t.remove(); return; }
       }
-      if (best) t.setAttribute("y", Number(t.getAttribute("y")) + best);
-      placed.push({ x: bb.x, y: bb.y + best, width: bb.width, height: bb.height });
+      placed.push(b);
+      // A label that had to move well away from its point is tied back to it with a thin line.
+      const nx = Math.min(Math.max(cx, b.x), b.x + b.width), ny = Math.min(Math.max(cy, b.y), b.y + b.height), far = Math.hypot(nx - cx, ny - cy);
+      if (far > 26) t.parentNode.insertBefore(el("line", { x1: cx + (nx - cx) / far * 9, y1: cy + (ny - cy) / far * 9, x2: nx, y2: ny, stroke: t.getAttribute("fill"), "stroke-width": 1, opacity: 0.8 }), t.parentNode.firstChild);
     });
 
+  // The blue line's name, when it gave way: the first spot along the line, above it and then below (the other way
+  // round on a phone), that is clear of every marker and label. With none, it is left off; the legend names the line.
+  if (yields) {
+    const spots = pts.filter(([x, y], i) => i % 6 === 0 && x >= baseFrom && y >= M.t + 26 && y <= H - M.b - 8);
+    const found = (small ? [17, -9] : [-9, 17]).some(dy => spots.some(([x, y]) => [true, false].some(right => {
+      baseName.setAttribute("x", right ? x + 4 : x - 6); baseName.setAttribute("y", y + dy); baseName.setAttribute("text-anchor", right ? "start" : "end");
+      const b = baseName.getBBox();
+      return inPlot(b) && !hits(b);
+    })));
+    if (!found) baseName.remove();
+  }
+
+  return cxOff;
 }
 
 // ---------- Update ----------
@@ -1278,13 +1321,11 @@ function update() {
     kv("Share of the required effort", share >= 99.95 ? "100%" : share < 0.01 ? "under 0.01%" : Number(share.toPrecision(2)) + "%") +
     kv("Task minimum", fmtDur(p.Tmin)) +
     kv("Useful agents", fmt(usefulAgents(p.Estar, p.D, p.lambda))) +
-    (p.dp.kind === "fixed" && p.dp.D > p.Estar ? `<div><span>Capped at E*: depth cannot exceed the required effort.</span></div>` : "");
+    (p.Estar !== p.Estar0 ? kv("Effort with the chain at the forecast rate", `${fmt(p.Estar)} tokens`) : "") +
+    (p.dp.kind === "fixed" && p.dp.hours * p.r0 > p.Estar0 ? `<div><span>Capped at E*: depth cannot exceed the required effort.</span></div>` : "");
   const cx = classStats(p, p.cxK);
   $("cxList").innerHTML = !p.cxK ? "" : CLASSES.map((cl, i) =>
     `<label style="display: flex; gap: 8px; align-items: center; font-weight: 400; margin: 4px 0"><input type="checkbox" data-cx="${i}"${cl.on !== false ? " checked" : ""}> ${esc(cl.name)} <span style="color: var(--muted)">(work ${cl.work}, span ${cl.span})</span></label>`).join("");
-  $("cxOut").innerHTML = !cx.length ? "" :
-    `<div><span>Tokens per step</span><b>${fmt(cx[0].c)}</b></div>` +
-    cx.filter(st => st.on).map(st => `<div><span>${esc(st.cl.name)}</span><b>work ${fmt(st.W / st.Erun)}× the compiler, minimum ${fmtDur(st.Tmin)}</b></div>`).join("");
   rateIn.classList.toggle("bad", !Number.isFinite(p.r));
   priceIn.classList.toggle("bad", !Number.isFinite(p.price0));
   trendIn.classList.toggle("bad", p.trendBad);
@@ -1329,7 +1370,8 @@ function update() {
     $("fC" + i).textContent = fmt(st.C);
     $("fN" + i).textContent = st.N < 1 ? fmt(st.N) + " (<1)" : fmt(st.N);
     $("fT" + i).textContent = fmtDur(st.Tstar) + (st.deep ? " (mostly depth)" : "");
-    $("fdot" + i).style.background = f.real ? REAL : FLEET;
+    $("fdot" + i).style.background = f.real ? "transparent" : FLEET;
+    $("fdot" + i).style.border = f.real ? `2px solid ${REAL}` : "";   // hollow, as on the chart
     $("fR" + i).textContent = Number.isFinite(p.rent) ? fmtUsd(st.chipsEff * st.Tstar * p.rent) : "";
     $("fP" + i).textContent = fmtPower(st.powerMW) + (st.capped ? " (capped)" : "");
   });
@@ -1351,13 +1393,12 @@ function update() {
   });
 
   tasks.forEach((tk, i) => {
-    const E = taskE(tk, p.r0, p.lambda);
+    const { E, D, Tmin } = atDepth(taskE(tk, p.r0, p.lambda), p.dp, p.r0, p.r);   // with its chain at the forecast rate
     $("tE" + i).textContent = fmt(E);
     $("tX" + i).textContent = fmt(E / p.Estar) + "×";
     $("tO" + i).textContent = fmtDur(E / p.r);
     $("tC" + i).textContent = fmtUsd(E * p.price / 1e6);
-    const D = depthFor(E, p.dp);
-    $("tF" + i).textContent = dOn ? fmtDur(D / p.r) : "—";
+    $("tF" + i).textContent = dOn ? fmtDur(Tmin) : "—";
     $("tU" + i).textContent = dOn ? fmt(usefulAgents(E, D, p.lambda)) : "—";
     $("use" + i).checked = i === activeTask;
     $("trow" + i).classList.toggle("sel", i === activeTask);
@@ -1366,7 +1407,7 @@ function update() {
   $("taskNote").textContent = (activeTask < 0
     ? "No task here is the baseline: the blue line comes from the E* typed under Parameters. Pick a row in the Baseline column to use it instead."
     : `Baseline task: ${tasks[activeTask].name}. It sets E* under Parameters and is the blue line on the chart.`) +
-    " A measured run's required effort depends on λ and r, so it moves when they change; depth does not change it; a task you add keeps the effort you typed. Every measured or added task is drawn with the λ under Parameters.";
+    " A measured run's required effort depends on λ and r, so it moves when they change; depth does not change it today, but under a forecast the chain keeps its hours and counts for more of today's tokens, so the effort shown grows; a task you add keeps the effort you typed. Every measured or added task is drawn with the λ under Parameters.";
 
   const c = speedupCost(10, p.lambda);
   $("speedup").innerHTML = p.lambda <= 0
@@ -1374,7 +1415,10 @@ function update() {
     : `At λ = ${p.lambda.toFixed(2)}, finishing <b>10× faster</b> costs <b>${fmt(c)}×</b> the compute (10<sup>(1−λ)/λ</sup>). ` +
       `High λ favors actors with money and little time; low λ favors actors with time and little money.`;
 
-  drawChart(p);
+  const cxOff = drawChart(p);   // the classes with nothing inside the chart's axes
+  $("cxOut").innerHTML = !cx.length ? "" :
+    `<div><span>Tokens per step</span><b>${fmt(cx[0].c)}</b></div>` +
+    cx.filter(st => st.on).map(st => `<div><span>${esc(st.cl.name)}</span><b>work ${fmt(st.W / st.Erun)}× the compiler, minimum ${fmtDur(st.Tmin)}${cxOff.has(st.i) ? ", beyond the chart" : ""}</b></div>`).join("");
 }
 
 taskSel.addEventListener("change", () => {
